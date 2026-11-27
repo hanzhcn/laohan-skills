@@ -214,7 +214,7 @@ done
 模型验收后必须在登记里写明**被谁消费、在哪加载**，三条路径可并存：
 1. 个人创作线：经项目已核的受控启动器合成（第 7 步）。
 2. 常驻声音服务：该服务的音色登记表（`voices.json`：key / name / model / ref / 参考文本），改登记表后重启该服务才生效。
-3. 产品侧：laohanagent 网页版专属音色——节点登记表 `DH_CV3_VOICE_REGISTRY`（key / model / ref / text）+ 运营后台的目录条目与账号授权；现行合同见该仓 `docs/handoff/EXCLUSIVE_VOICE_20261127/PLAN.md`。该功能上线并验证前不得当作已可用，上线后回填本节。
+3. 产品侧：laohanagent 网页版专属音色——节点登记表 `DH_CV3_VOICE_REGISTRY` 的条目字段为 `key / name / model / ref / text / version`。训练目录里的底模链接只用于训练与候选试听，不能直接登记；另组装含实际加载文件的完整只读版本目录和参考 WAV，核实际目标及父目录只读。用产品 loader 计算 `version`（全部模型文件及可选文件的存在状态、参考 WAV 和逐字文本的清单 SHA-256），再核桥 `/health` 与合成回执的 key/version。运营后台的节点绑定与目录版本使用同一对 key/version，并仅给指定账号导入。现行合同见该仓 `docs/handoff/EXCLUSIVE_VOICE_20261127/PLAN.md`。记录调度领单、指定账号选音色出片、另一账号无权的实测；该链路上线并验证前不登记为网页可用。
 
 三条路径用的参考音频与逐字文本必须是同一对已校对的参考；换默认模型版本时三条路径同批更新。
 
