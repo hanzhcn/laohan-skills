@@ -78,6 +78,8 @@ owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Docu
 
 ## 近期流水
 
+**2026-11-28·XIAZAI-READER-ROUTE-20261128 laohan-xiazai 1.6.3 定点修复已交付。** Claude Code+GLM 窗口依 Jeffrey 常设「laohan Skill 使用中发现缺口即改」做 SURGICAL_FIX，按 DEV_RULES §4 低风险自验，未做独立复核。只改 `laohan-xiazai/SKILL.md` 四处并升版本号：读 51CTO 正文实测 Scrapling get/fetch 均为 200 空 content、Jina 无输出，web_reader 一次取到全文，补入「通用兜底」与「降级时注意」；文内 `$数字` 价格在带参调用时被宿主替换成乱码，改为「美元」写法，改后文内 `$数字` 为 0；带参重渲染因宿主沿用本会话缓存的旧正文未能在本会话复验，留新会话再核。同型未改：`laohan-yinse/SKILL.md` 的 `$8/eight`，归该技能在途卡。未改脚本、路由顺序、授权或费用边界，未安装/打包/发布。GitHub 直连 443 被对端关闭，推送按手册走 ecs 跳板，连同 11-27 起三个既有提交一并同步；Git 终态以实际回读为准。
+
 **2026-11-23·CC-DEFAULT-GLM54-20261123 默认模型落点全量对齐 glm-5.4（跨仓治理任务，本仓仅派发模板一行）。** Jeffrey 报「CC 默认还不是 GLM5.4，检查后都改为 5.4」触发；本仓只改 `laohan-laowai/references/dispatch-template.md` 的模型行（claude/glm-5.3[1m]→claude/glm-5.4，并注明主力以 duomoxing.md 为准），未改方法、脚本、CLI 或其他模板。主力默认落点、审计门脚本 `model-default-audit.py`、规则真源与两腿复审回执统一归治理仓 `~/.agents/docs/handoff/2026-11-23-cc-default-glm54/`。未发布、未安装 skills、未新制作。
 
 **2026-11-08·DEVRULES-SKILLS-20261108 开发辅助技能优化已交付。** root唯一writer；chushicodex/shencha/sousuo及直接脚本/模板已审修，真实collector失败/隐私/恢复5项通过，治理四决议与最终Astra/GLM/官方DS对抗闭合。原审c7经正常上游合入进入main/push，TikTok他窗参考与其他制作/接受状态保留，三宿主既有入口同源读回；本任务WT/本地远端枝已清。不是内容制作/真实doctor/自然宿主验收。完整证据及最后纯meta Git见[本轮回执](docs/handoff/DEVRULES_DEVSKILLS_20261108.md)所指统一归档。
