@@ -2,6 +2,10 @@
 
 ## 当前任务
 
+### CTX-TRIM-20261129 — 技能入口减负与联网入口统一（治理仓同名任务的技能仓部分）
+
+owner/writer=治理仓 CTX-TRIM-20261129 接续窗口（Paseo `c6d3a0b7`，Claude Code+GLM）；任务分支 `task/ctx-trim-20261129`，基线 `624bc7529f02a73fe7bf1d8772e32ba8fa2849fe`。范围=laohan-xiazai 1.7.0 拆分（入口不超过 6,000 字符，6 个 reference 逐行保全）、laohan-laowai 两节判例外移与 Gemini 渠道浏览器只留 huashu-chrome、laohan-yinse 价格写法去掉 `$` 前缀、把在途分支 `task/ep11-48h-closeout-20261126` 的提交挑入并删分支；不改方法、脚本、授权或费用边界，不安装、打包或发布。必做=两处逐行保全核对、新会话「读一下 <url>」与「下载 <视频链接>」触发实测、带参渲染复验、治理仓 DS TOOLED 结果审。复核、集成与回执按治理仓该任务办理。下一步=提交候选并做新会话实测。
+
 ### TBDUB-CACHE-CAPACITY-20261107 — 声音入口说明同步中
 
 owner/writer=当前Codex root；main，起点876ed0c40600d6d4e1fdea9580e19ac48d9cee07。本批仅laohan-yinse第7步及旧CLI例补齐当前kb78769正数容量预算和`--`分隔，不生成/训练/删除资产，不改接受或费用边界。真实launcher/synth的21项CPU正负例与模型/参考完整SHA已核。最终GLM完整材料覆盖本文件，1439.674s有效REVISE唯一HIGH在独立video缓存root；本技能文档无finding，已按不变CLI/声音源码独立裁决DOC_SCOPE_CLOSED，不以产品待修项阻塞Motion技能源集成。文档候选2cb0b1acf049a2573dbb97730886aa05e8fc67be；公共runtime仍PRODUCTION PENDING、由产品同任务继续，未冒声音新WAV/生产已验。视频官方锁检查614项changed0，无本文件锁条目，不抢Motion唯一锁writer。证据统一在laohanagent `docs/handoff/TBDUB_CAPACITY_IMPLEMENTATION_20261107/`及本仓DOC_SCOPE_RECEIPT；本段仅文档source闭环。
