@@ -2,6 +2,13 @@
 
 所有重要变更都会记录在此文件中。
 
+## [2026-11-29] - 下载技能入口减负，联网入口统一
+
+- **laohan-xiazai** v1.7.0 — `SKILL.md` 由 16,003 字符降到 5,302 字符。入口保留理念、不适用场景、前置检查、下载路由与关键注意事项；外部环境自举、读文与搜索、品类降级与通用兜底、人机验证、评论采集、转文字与音视频工具按需移到 `references/` 下 6 个文件，原文逐行保留。读文路线改为 web_reader（公开正文）→ huashu-chrome（JS、登录、交互）→ web-access（离线兜底、视频帧采样与本地书签检索）；Scrapling 层保留给外部机器，维护者本机已停用。
+- **laohan-laowai** — 服务器协作与 kb78769 全链两节带日期判例原样移到 `references/server-collab-cases.md` 与 `references/ep01-02-case-log.md`，入口 25,214 降到 15,512 字符；Gemini 文案渠道的浏览器只留 huashu-chrome。
+- **laohan-yinse** — 判例里的价格写法去掉 `$` 前缀，避免带参数调用时被宿主替换。
+- **laohan-pingfen** — 补明实验读数登记在数据快照，复盘台账链接指向快照，预评文件保持原样（原在途分支 `task/ep11-48h-closeout-20261126` 并入）。
+
 ## [2026-10-12] - laohan-skillcreator 公开仓下架
 
 - **laohan-skillcreator 下架**：真源已迁私有治理仓（`~/.agents/skills`，commit 5c56037 为最新版），公开仓移除副本以消除双版本漂移。本机各引擎桥接均指向治理仓，使用不受影响；README 安装命令与清单同步移除（全装计数修正为实际 22）。
