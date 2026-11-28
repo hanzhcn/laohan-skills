@@ -4,7 +4,7 @@
 
 ## 通道顺序（2026-11-02 更新）
 
-1. 首选已登录网页 `gemini.google.com/app`（浏览 automation 用 huashu-chrome/ego-browser/kimi-webbridge 等）；登录失效、输入框异常、提交后回低档且无法恢复 → 判客观不可用。
+1. 首选已登录网页 `gemini.google.com/app`（浏览 automation 用 huashu-chrome）；登录失效、输入框异常、提交后回低档且无法恢复 → 判客观不可用。
 2. 换桌面 `Gemini.app`（`/Applications/Gemini.app`）——下面 1–5 步即该 App 的实证流程。
 3. App 也不可用 → 浏览器打开 `https://aistudio.google.com/prompts/new_chat`（2026-11-02 实测可打开）粘贴同一任务包；记录实际模型/档位。AI Studio 与网页 Pro 不等价，不得冒签同一通道。
 4. 成长项目按Jeffrey 2026-11-04硬要求：三通道全不可用记`BLOCKED_GEMINI`与真实原因，停在草稿，不以SKIPPED放行配音/口型；完整口播、中文表达和全部三平台标题介绍标签均须Gemini参与并逐项融合。
