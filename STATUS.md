@@ -4,7 +4,7 @@
 
 ### CTX-TRIM-20261129 — 技能入口减负与联网入口统一（治理仓同名任务的技能仓部分）
 
-owner/writer=治理仓 CTX-TRIM-20261129 接续窗口（Paseo `c6d3a0b7`，Claude Code+GLM）；任务分支 `task/ctx-trim-20261129`，基线 `624bc7529f02a73fe7bf1d8772e32ba8fa2849fe`。范围=laohan-xiazai 1.7.0 拆分（入口不超过 6,000 字符，6 个 reference 逐行保全）、laohan-laowai 两节判例外移与 Gemini 渠道浏览器只留 huashu-chrome、laohan-yinse 价格写法去掉 `$` 前缀、把在途分支 `task/ep11-48h-closeout-20261126` 的提交挑入并删分支；不改方法、脚本、授权或费用边界，不安装、打包或发布。必做=两处逐行保全核对、新会话「读一下 <url>」与「下载 <视频链接>」触发实测、带参渲染复验、治理仓 DS TOOLED 结果审。复核、集成与回执按治理仓该任务办理。下一步=提交候选并做新会话实测。
+owner/writer=治理仓 CTX-TRIM-20261129 第二跳接续窗口（Paseo `0257ed72`，Claude Code+GLM；2026-11-29 01:21 自第一跳 `c6d3a0b7` 接手，放权核对见治理仓 `docs/handoff/CTX-TRIM-20261129/TAKEOVER-CHECK-2.md`）；任务分支 `task/ctx-trim-20261129`，基线 `624bc7529f02a73fe7bf1d8772e32ba8fa2849fe`。范围=laohan-xiazai 1.7.0 拆分（入口不超过 6,000 字符，6 个 reference 逐行保全）、laohan-laowai 两节判例外移与 Gemini 渠道浏览器只留 huashu-chrome、laohan-yinse 价格写法去掉 `$` 前缀、把在途分支 `task/ep11-48h-closeout-20261126` 的提交挑入并删分支；不改方法、脚本、授权或费用边界，不安装、打包或发布。必做=两处逐行保全核对、新会话「读一下 <url>」与「下载 <视频链接>」触发实测、带参渲染复验、治理仓 DS TOOLED 结果审。复核、集成与回执按治理仓该任务办理。下一步=候选已推送，先做新会话实测；DS TOOLED 结果审通过后再集成并删分支（按治理仓合同的复核先于合入，不先集成）。
 
 ### TBDUB-CACHE-CAPACITY-20261107 — 声音入口说明同步中
 
