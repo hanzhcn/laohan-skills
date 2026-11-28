@@ -58,7 +58,7 @@ opencli doctor
 
 ### 场景 B：读网页 / 搜索 / 评论
 
-读文章、读链接、搜内容：公开正文先用 web_reader，需要 JS、登录态或交互再用 huashu-chrome，扩展离线时用 web-access；平台搜索表与搜索兜底见 `references/web-read-search.md`，评论采集见 `references/comments.md`。纯技术查证类搜索不进本 skill（让位 laohan-sousuo）。
+读文章、读链接、搜内容：公开正文先用 web_reader（本会话工具列表里没有这个工具，或它取不到正文，就直接用 huashu-chrome），需要 JS、登录态或交互也用 huashu-chrome；扩展离线时用 web-access。没拿到工具返回的正文就如实说没读到，不凭记忆补。平台搜索表与搜索兜底见 `references/web-read-search.md`，评论采集见 `references/comments.md`。纯技术查证类搜索不进本 skill（让位 laohan-sousuo）。
 
 ## 降级链
 
