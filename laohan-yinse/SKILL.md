@@ -158,8 +158,11 @@ data-<人名>/{train,dev}/     # 按来源视频分组，9:1为目标比例；�
 set -e -o pipefail
 ps -p "$TASK_PID" -o pid=,ppid=,pgid=,sid=,lstart=,args=
 readlink -f "/proc/$TASK_PID/cwd"
-ps -eo pid=,ppid=,pgid=,sid=,args= | awk -v task_pgid="$TASK_PGID" '$3 == task_pgid'
+ps -eo pid=,ppid=,pgid=,sid=,args= | awk -v task_pgid="$TASK_PGID" -v col=3 '$col == task_pgid'
 ```
+
+awk 的列号用 `-v col=3` 传入，不把列号直接写在美元符号后面：带参数调用本技能时，正文里美元符号加数字的写法会被宿主替换成位置参数（2026-11-29 实测），写死的第三列引用会变成参数值，这条过滤就恒为空或报语法错。
+
 按已核归属停止后，重新成功查询同组成员为空才记组退出；查询报错或PID/启动时间已变不算退出证明。不记录凭据或含凭据参数；拿不到完整身份就保留现场，不猜进程号回收。
 
 真实命令从当前项目INDEX→执行README取得，先走受控启动器的默认检查，再显式`--run`及任务总截止；不复制旧`nohup setsid pipeline-<人名>.sh`绕过收据/停止监督。日志里的PIPELINE_DONE/训练完成字样仍须对应真实返回码、特征/保存及终态证据。
