@@ -2,9 +2,6 @@
 
 ## 当前任务
 
-### CTX-TRIM-20261129 — 技能入口减负与联网入口统一（治理仓同名任务的技能仓部分）
-
-owner/writer=治理仓 CTX-TRIM-20261129 第三跳接续窗口（Paseo `2e957404`，Claude Code+GLM；2026-11-29 02:31 自第二跳 `0257ed72` 接手，放权核对见治理仓 `docs/handoff/CTX-TRIM-20261129/TAKEOVER-CHECK-3.md`）；任务分支 `task/ctx-trim-20261129`，基线 `624bc7529f02a73fe7bf1d8772e32ba8fa2849fe`。范围=laohan-xiazai 1.7.0 拆分（入口不超过 6,000 字符，6 个 reference 逐行保全）、laohan-laowai 两节判例外移与 Gemini 渠道浏览器只留 huashu-chrome、laohan-yinse 价格写法去掉 `$` 前缀、进程组核验命令的列号改经 `-v` 传入（两处都是带参数调用时会被宿主替换成位置参数的写法）、把在途分支 `task/ep11-48h-closeout-20261126` 的提交挑入并删分支；不改方法、脚本、授权或费用边界，不安装、打包或发布。必做=两处逐行保全核对、新会话「读一下 <url>」与「下载 <视频链接>」触发实测、带参渲染复验、治理仓 DS TOOLED 结果审。复核、集成与回执按治理仓该任务办理。候选以分支 HEAD 为准（完整 SHA 见治理仓 STATUS 当前任务），已推送；新会话实测已通过，DS TOOLED 结果审第一轮 PASS_WITH_FINDINGS，记录在治理仓 `docs/handoff/CTX-TRIM-20261129/` 的 PROBE-RESULTS.md 与 plan-decisions.md。下一步=集成任务分支并删分支；环境面、改动后读数与定点确认按治理仓该任务办理。
 
 ### TBDUB-CACHE-CAPACITY-20261107 — 声音入口说明同步中
 
@@ -81,6 +78,8 @@ owner：Jeffrey / 当前Codex；main，起点93798dc0284b4e27cebd41593414163455f
 owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Documents/laohan-skills`，分支 main，起始候选 `fc6131be40cc41e5731c46b05a39325bbf40109d`。本批只补接续入口，业务内容保持；已验：reader --check PASS；本批精确提交/push 结果见执行回执；业务执行/安装/发布未验，无阻塞。下一步：收到具名 skill 任务后按 CLAUDE.md 业务合同执行。证据 `/tmp/pwf-devrules-conflict/fix_execution.md`。
 
 ## 近期流水
+
+**2026-11-29·CTX-TRIM-20261129 技能仓部分已交付。** 入口唯一化与常驻上下文减负的技能仓部分已合入 main `9e046278fe5d157b50efe92a7e41e0da1c86f361`：laohan-xiazai 升 1.7.0，入口 16,003→5,370 字符，6 个 reference 逐行落位、原文未落位 0；laohan-laowai 两节带日期判例外移到 references，入口 25,214→15,514 字符，浏览器备选只留 huashu-chrome；laohan-yinse 价格写法去掉 `$` 前缀，进程组核验命令的列号改经 `-v` 传入（带参数调用技能时会被宿主替换成位置参数）。在途分支 `task/ep11-48h-closeout-20261126` 的提交 `d8e0d61` 已挑入为 `cd8ac23`，两条任务分支本地与远端已删。新会话实测、DS TOOLED 结果审与定点确认、集成和回执都在治理仓办理，见治理仓 `docs/handoff/CTX-TRIM-20261129/RECEIPT.md`。没有安装、打包或发布。
 
 **2026-11-28·XIAZAI-READER-ROUTE-20261128 laohan-xiazai 1.6.3 定点修复已交付。** Claude Code+GLM 窗口依 Jeffrey 常设「laohan Skill 使用中发现缺口即改」做 SURGICAL_FIX，按 DEV_RULES §4 低风险自验，未做独立复核。只改 `laohan-xiazai/SKILL.md` 四处并升版本号：读 51CTO 正文实测 Scrapling get/fetch 均为 200 空 content、Jina 无输出，web_reader 一次取到全文，补入「通用兜底」与「降级时注意」；文内 `$数字` 价格在带参调用时被宿主替换成乱码，改为「美元」写法，改后文内 `$数字` 为 0；带参重渲染因宿主沿用本会话缓存的旧正文未能在本会话复验，留新会话再核。同型未改：`laohan-yinse/SKILL.md` 的 `$8/eight`，归该技能在途卡。未改脚本、路由顺序、授权或费用边界，未安装/打包/发布。GitHub 直连 443 被对端关闭，推送按手册走 ecs 跳板，连同 11-27 起三个既有提交一并同步；Git 终态以实际回读为准。
 
