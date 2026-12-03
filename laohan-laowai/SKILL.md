@@ -70,6 +70,8 @@ DH-ROUTE是Jeffrey/Motion项目的方法；本项目借用同声工具、时钟�
      --audio <24k.wav绝对路径> --avatar <形象.mp4绝对路径> --max-input-frames <本期已核上限> --out <全新目录绝对路径>
 ④ validate manifest → 上传 manifest/inputs/chunks/run-same-voice-remote.py 到
    pro6000-a:/root/autodl-tmp/laohan/motion-same-voice/<小写实验名>/
+   （大文件走 OSS 中转 `scripts/oss-relay.py push/pull`：直连上行实测仅约 21KB/s，28MB 要 30 分钟；OSS 并行拉取 25 秒。
+   开拉前先清容器侧 rsync 孤儿；用法与实测见 dispatch-template EP12 判例、项目 docs/ops/dh-production-guide.md「渲染输入上传走 OSS 中转」）
 ⑤ 预检（无 --run）→ 真跑：--run（total_timeout 3600s，单块 480s 上限）
 ⑥ Mac assemble：same-voice-local.py assemble → same-voice-candidate.mp4（原 WAV 主声）
 ```
