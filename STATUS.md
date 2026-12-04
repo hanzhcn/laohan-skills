@@ -78,6 +78,8 @@ owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Docu
 
 ## 近期流水
 
+**2026-12-05·XIAZAI-LINK-GUARD-20261205 laohan-xiazai 下载地址防线已补入。** Claude Code+GLM 窗口依 Jeffrey 常设「laohan Skill 使用中发现缺口即改」做 SURGICAL_FIX，按 DEV_RULES §4 低风险自验，未做独立复核。起因：Jeffrey 让下载某渠道页链接的安卓安装包，页面脚本显示地址由统计接口动态下发，接口两次（含按页面原样带公网 IP 字段的请求）都返回 `gopher://127.1:3000` 伪造的建仓请求而非安装包；按「先读返回值再抓」没有访问该链接，安装包未取得。只改 `laohan-xiazai/SKILL.md`「关键注意事项」一条与 CHANGELOG：外部站点或接口返回的下载地址先验协议与目标再抓，非 `http(s)` 或指向回环/内网的地址不访问、原样报告。改前针对性检查失败、改后通过；原有条文逐字未变、版本号未变，入口 5,370→5,548 字符；本仓登记表与视频工作流锁均不引用本 skill；两个宿主入口读回一致，新会话实际加载未在本会话复验。证据 `/Users/hanzhmacbookair/Documents/临时研究/E/hgs0025-cloudfront-20261205/`。未改脚本、路由顺序、授权或费用边界，未安装/打包/发布；Git 终态以实际回读为准。
+
 **2026-11-29·CTX-TRIM-20261129 技能仓部分已交付。** 入口唯一化与常驻上下文减负的技能仓部分已合入 main `9e046278fe5d157b50efe92a7e41e0da1c86f361`：laohan-xiazai 升 1.7.0，入口 16,003→5,370 字符，6 个 reference 逐行落位、原文未落位 0；laohan-laowai 两节带日期判例外移到 references，入口 25,214→15,514 字符，浏览器备选只留 huashu-chrome；laohan-yinse 价格写法去掉 `$` 前缀，进程组核验命令的列号改经 `-v` 传入（带参数调用技能时会被宿主替换成位置参数）。在途分支 `task/ep11-48h-closeout-20261126` 的提交 `d8e0d61` 已挑入为 `cd8ac23`，两条任务分支本地与远端已删。新会话实测、DS TOOLED 结果审与定点确认、集成和回执都在治理仓办理，见治理仓 `docs/handoff/CTX-TRIM-20261129/RECEIPT.md`。没有安装、打包或发布。
 
 **2026-11-28·XIAZAI-READER-ROUTE-20261128 laohan-xiazai 1.6.3 定点修复已交付。** Claude Code+GLM 窗口依 Jeffrey 常设「laohan Skill 使用中发现缺口即改」做 SURGICAL_FIX，按 DEV_RULES §4 低风险自验，未做独立复核。只改 `laohan-xiazai/SKILL.md` 四处并升版本号：读 51CTO 正文实测 Scrapling get/fetch 均为 200 空 content、Jina 无输出，web_reader 一次取到全文，补入「通用兜底」与「降级时注意」；文内 `$数字` 价格在带参调用时被宿主替换成乱码，改为「美元」写法，改后文内 `$数字` 为 0；带参重渲染因宿主沿用本会话缓存的旧正文未能在本会话复验，留新会话再核。同型未改：`laohan-yinse/SKILL.md` 的 `$8/eight`，归该技能在途卡。未改脚本、路由顺序、授权或费用边界，未安装/打包/发布。GitHub 直连 443 被对端关闭，推送按手册走 ecs 跳板，连同 11-27 起三个既有提交一并同步；Git 终态以实际回读为准。
