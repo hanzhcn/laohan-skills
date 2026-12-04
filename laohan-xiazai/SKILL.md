@@ -96,6 +96,7 @@ opencli doctor
 
 ## 关键注意事项
 
+- 外部站点或接口返回的下载地址先验再抓，只跟 `http(s)://` 公网地址：`gopher://`、`file://` 等其他协议，或指向回环/内网的地址，不访问、原样报告，照抓等于替对方打自己本机（2026-12-05 实测：某渠道页的安卓下载接口返回 `gopher://127.1:3000` 伪造请求而非安装包）；用户自己给的地址不受此限
 - 抖音反爬极强，yt-dlp/Jina/纯 HTTP 全部无效（2026-08 升级后 iesdouyin SSR 与 douyin_tiktok_scraper 也失效），单视频下载走短链解析 + Playwright 抓包（见 `references/douyin.md`）
 - TikTok 用 tikwm API，CDN URL 临时，获取后立即下载
 - YouTube 字幕首选 `opencli youtube transcript`（返回干净文本免清洗），备选 yt-dlp 的 VTT 需 `clean_vtt.py` 清洗（见 `references/youtube.md`）
