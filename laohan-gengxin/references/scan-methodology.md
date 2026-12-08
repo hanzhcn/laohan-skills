@@ -1,20 +1,19 @@
 # 工具发现方法论文档
 
-> 目的：每次检查时，用这套方法扫描全系统，与 tools.json 做差集，确保不遗漏。
+> 按脚本实际覆盖的采集源与 tools.json 做差集。缺失、失败及部分采集各自标明。
 > v2 | 2026-05-12 | 动态检测替代硬编码列表
 
-## 采集源（6+2）
+## 采集源
 
 | # | 来源 | 命令 | 预期条目数 |
 |---|------|------|-----------|
 | 1 | npm global | `npm ls -g --json` | ~10 |
 | 2 | brew formula | `brew list --formula --versions` | ~160（含编译依赖） |
-| 3 | brew cask | `brew list --cask --versions`（fallback: `ls ~/Library/Casks/`） | ~5 |
+| 3 | brew cask | `brew list --cask --versions`；没有 brew 时只列 `~/Library/Casks/` 可见文件，版本未知 | ~5 |
 | 4 | pip | `pip3 list --format=json` | ~140（含依赖库） |
 | 5 | uv tool | `uv tool list` | ~2 |
 | 6 | conda | `conda list --json` | ~440（含大量依赖） |
 | 7 | 本地二进制 | `ls ~/.local/bin/` + `ls /usr/local/bin/` + `ls ~/.bun/bin/` | ~40 |
-| 8 | Claude 生态 | `claude plugins list --json` + `npx skills ls -g` | ~10 |
 
 > **注意**：brew/pip/conda 的原始输出包含大量编译依赖和被拉入的库，不是用户直接使用的工具。必须过滤。
 
@@ -72,9 +71,9 @@ tools.json 中的名字和实际 CLI binary 名可能不同（如 "Claude Code" 
 bash scripts/discover.sh references/tools.json
 ```
 
-**预期结果**：新发现 <10 条，且全部是合理的用户工具候选项。
+按「来源状态」解释已观察范围。发现数量由本机安装、工具目录和依赖状态决定。
 
-如果差集过大（>20 条），逐条判断：
+归类未知条目时按实际作用判断：
 1. 是用户直接使用的工具？→ 加入 tools.json
 2. 是依赖库？→ 添加到对应的静态兜底集合
 3. 不确定？→ 列出来让用户确认
