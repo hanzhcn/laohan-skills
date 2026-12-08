@@ -40,16 +40,15 @@ argument-hint: [教程关键词，如 claude-mem / ecc / glm / gemini / claude-m
    - **完成条件：** 验证命令返回成功（如 `curl /health` 返回 200、命令 `--version` 输出版本号）
 5. **完成**：输出配置总结 + 下一步建议
 
-## 教程源与同步
+## 教程真源与入口检查
 
-教程源文件在 `~/Documents/laohan-skills/docs/` 维护。本 skill 的 `references/` 是同步副本。
+教程正文的唯一源是本 skill 的 `references/`，直接改 `references/<教程文件>.md`。仓库 `docs/` 下五个同名旧路径只留跳转，供 README 和历史书签继续可用；不再从 `docs/` 复制正文，也不回填，`claude-code-glm.md` 的压缩窗口以 `references/` 的按模型说明为准。
 
 **更新流程**：
-1. 修改 `docs/*.md`（源文件）
-2. `cp docs/*.md laohan-jiaocheng/references/`（同步）
-3. 如有新教程，同步后更新本路由表
-4. `git add && git commit && git push`
+1. 修改 `references/<对应文件>.md`（唯一源）
+2. 如有新教程，更新本路由表，并在 `docs/` 留一个同名跳转
+3. `git add && git commit && git push`
 
-**同步检查**（每次使用时执行）：
-- 验证 `references/` 下 5 个文件均存在
-- 如文件缺失，提示先同步：`cd ~/Documents/laohan-skills && cp docs/*.md laohan-jiaocheng/references/`
+**入口检查**（每次使用时执行，只读）：
+- 在本 skill 实际安装目录运行：`for f in claude-mem-litellm claude-md-guide gemini-sidebar-fix claude-code-glm ecc-plugin-guide; do test -s "references/$f.md" || echo "缺 references/$f.md"; done`
+- 无输出即 5 个入口齐全；有输出就停下报告缺哪个。不要用 `cp docs/*.md` 补：`docs/` 里还有项目合同，通配复制会把它带进技能

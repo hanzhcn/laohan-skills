@@ -41,8 +41,9 @@ description: 为新安装或待整顿的 Codex 做轻量初始化：体检版本
 
 ### 2. 默认最小权限，不默认“全自动”
 
-- 交互式开发的推荐基线是 `approval_policy = "on-request"` 与 `sandbox_mode = "workspace-write"`；审查使用 `read-only` profile。
-- 可选地建立 `review`、`dev`、`deep` 三个 profile：只为权限边界和推理强度服务，不改模型、不塞环境变量。
+- 交互式开发的推荐基线是 `approval_policy = "on-request"` 与 `sandbox_mode = "workspace-write"`；调查和审查用只读沙箱 `read-only`。
+- 需要只读跑命令时用实际 CLI 的显式参数：`codex --sandbox read-only sandbox -- <命令>`。`--sandbox` 是顶层参数，要写在 `sandbox` 子命令之前；写成 `codex sandbox --sandbox read-only` 不生效（本机 0.174.0 退出 2）。参数位置先查本机 `codex --help`，这一步离线可做。
+- 可选地建立 `review`、`dev`、`deep` 三个 profile：只为权限边界和推理强度服务，不改模型、不塞环境变量。profile 名本身不是权限：只有配置里已存在、且内容已核为只读的 `review` 配置才能当只读入口用，否则用上面的显式参数。
 - 不把 `never`、`danger-full-access`、`--dangerously-bypass-approvals-and-sandbox`、自动安装插件或 MCP 当作初始化默认值。
 - 仅对用户已检查且信任的项目设置 `trust_level = "trusted"`；未知仓库先保持未信任。
 
@@ -90,7 +91,7 @@ description: 为新安装或待整顿的 Codex 做轻量初始化：体检版本
 
 ❌ 以“提高效率”为由开启无审批、全盘写入或自动升级。
 
-✅ 用 `review` profile 做调查和审查；开发用 `dev`，只有确实需要时用更高推理强度的 `deep`。
+✅ 调查和审查用只读沙箱：显式 `--sandbox read-only`，或内容已核为只读的既有 `review` 配置；开发用 `dev`，只有确实需要时用更高推理强度的 `deep`。
 
 ## 参考
 
