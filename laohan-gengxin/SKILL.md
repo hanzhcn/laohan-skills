@@ -21,7 +21,7 @@ description: 工具版本检查与更新，扫描 npm/brew/pip/uv/GitHub/plugins
 
 ### 第0步：发现遗漏
 
-跑 `scripts/discover.sh`，全量扫描系统（npm/brew/pip/uv/conda/local-bin），过滤依赖库后与 tools.json 做差集。如果有新发现的工具，报告给用户确认是否加入。
+跑 `scripts/discover.sh` 比对本机 npm、brew、pip、uv、conda 和常用 bin 目录。缺少的包管理器会跳过。按每一路的「来源状态」说明结果。退出 3 表示有来源失败或不完整，退出 4 表示没有可信观察。发现新工具时，按实际用途判断应否加入。
 
 发现方法论的完整说明见 `references/scan-methodology.md`。
 
@@ -31,7 +31,7 @@ description: 工具版本检查与更新，扫描 npm/brew/pip/uv/GitHub/plugins
 
 ### 第2步：逐项检查版本
 
-按分类并行执行检查命令，对比已装版本和最新版本。检查逻辑：
+运行 `scripts/check.sh` 读取当前工具清单的命令并比较版本。仅把 `outdated` 作为更新候选。
 
 | 检查源 | 命令 | 说明 |
 |--------|------|------|
@@ -59,7 +59,8 @@ description: 工具版本检查与更新，扫描 npm/brew/pip/uv/GitHub/plugins
 - ✅ 最新
 - ⬆️ 落后（推荐更新）
 - ⚠️ 落后很多（跨大版本）
-- ❓ 未知（检查失败）
+- ⏩ 本机版本领先
+- ❓ 无法比较、检查失败或未发现，按脚本分开报告
 
 **分类**：核心平台 | npm包 | Homebrew | Python | uv工具 | 插件 | Skills | 运行时
 
@@ -110,4 +111,4 @@ sleep 60 && openclaw status
 
 ## 脚本
 
-`scripts/check.sh` — 自动化版本检查脚本，输出 JSON 格式结果供 skill 解析生成报告。
+`scripts/check.sh` 输出逐项 JSON，其中 `detail` 记录未发现、领先、失败或无法比较的原因。
