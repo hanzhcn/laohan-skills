@@ -4,7 +4,7 @@
 
 ### SKILLS-SWEEP-20261208-PUB-ASR-IMPLEMENT — laohan-xiazai 本机离线转写入口修复候选已交付
 
-owner/writer=隔离树唯一GLM写者；分支 task/skills-sweep-local-transcript-20261208，起点 `00ac77db33075475422c1875e94084fe2a246258`，候选提交与实跑证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/DONE.md`。只改 `laohan-xiazai/SKILL.md`、`laohan-xiazai/references/media-tools.md` 与本登记：快速路由加场景 0 本机离线转写；模型显式路径优先、否则只认正式具名 `.bin`，不取泛 glob 或 `for-tests-*`；先提 16k 单声道 WAV；语言用两位代码、未指定显式 `auto`；以产物正文和音量/静音证据为准，退出 0 不算成功。同一合成片 en、auto 两正例实跑含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均如实报缺或被规则拦下。版本号未升，CHANGELOG 不在写权。未做：集成、非 GLM 家族结果审、集成后新会话首次触发、全文准确提升。外部平台、对标 MLX、精确时间戳与安装副本未动。
+owner/writer=隔离树唯一GLM写者；分支 task/skills-sweep-local-transcript-20261208，起点 `00ac77db33075475422c1875e94084fe2a246258`，候选提交与实跑证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/DONE.md`。只改 `laohan-xiazai/SKILL.md`、`laohan-xiazai/references/media-tools.md` 与本登记：快速路由加场景 0 本机离线转写；模型显式路径优先、否则只认正式具名 `.bin`，不取泛 glob 或 `for-tests-*`；先提 16k 单声道 WAV；语言用两位代码、未指定显式 `auto`；以产物正文和音量/静音证据为准，退出 0 不算成功。同一合成片 en、auto 两正例实跑含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均如实报缺或被规则拦下。版本号未升，CHANGELOG 不在写权。未做：集成、非 GLM 家族结果审、集成后新会话首次触发、全文准确提升。外部平台、对标 MLX、精确时间戳与安装副本未动。同日定点收敛（同分支后续提交，证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-refine/DONE.md`）：场景 0 改为三种输入路由，缺输入、无音轨、无可辨语音分开报，模型按需选且不依赖 Homebrew，加 whisper Python 离线备选，声音核验改为可疑才跑。
 
 ### TBDUB-CACHE-CAPACITY-20261107 — 声音入口说明同步中
 
@@ -82,7 +82,7 @@ owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Docu
 
 ## 近期流水
 
-**2026-12-08·SKILLS-SWEEP-20261208-PUB-ASR-IMPLEMENT laohan-xiazai 本机离线转写入口已交付候选。** 隔离树唯一 GLM 写者依 SKILLS-SWEEP-20261208 计划与独审（PASS_WITH_FINDINGS，采纳 1–3、5）做 SURGICAL_FIX，起点 `00ac77db`。只改 `laohan-xiazai/SKILL.md`（description 触发词、前置检查豁免、快速路由场景 0、按需读取一行）与 `references/media-tools.md`（新增「本机离线转写」六步，转文字表第 1 档限定为已同意外发，whisper-cli 行改为真实形态）。现装 ffmpeg 9.0.2 与 whisper-cli 在含空格路径实跑：en、auto 两正例 rc=0 且正文含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均被拦下或如实报缺。未升版本号（CHANGELOG 不在写权），未改安装副本、外部 ASR、对标 MLX 与精确时间戳路由，未 push；集成、非 GLM 家族结果审与新会话首次触发归原负责人。证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/`。
+**2026-12-08·SKILLS-SWEEP-20261208-PUB-ASR-IMPLEMENT laohan-xiazai 本机离线转写入口已交付候选。** 隔离树唯一 GLM 写者依 SKILLS-SWEEP-20261208 计划与独审（PASS_WITH_FINDINGS，采纳 1–3、5）做 SURGICAL_FIX，起点 `00ac77db`。只改 `laohan-xiazai/SKILL.md`（description 触发词、前置检查豁免、快速路由场景 0、按需读取一行）与 `references/media-tools.md`（新增「本机离线转写」六步，转文字表第 1 档限定为已同意外发，whisper-cli 行改为真实形态）。现装 ffmpeg 9.0.2 与 whisper-cli 在含空格路径实跑：en、auto 两正例 rc=0 且正文含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均被拦下或如实报缺。未升版本号（CHANGELOG 不在写权），未改安装副本、外部 ASR、对标 MLX 与精确时间戳路由，未 push；集成、非 GLM 家族结果审与新会话首次触发归原负责人。证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/`。同日定点收敛收窄三处副作用：只说「不上传」不再触发本入口，媒体已在本机才直接转写，全程离线却只有链接不下载，授权下载只禁外转则先按场景 A 下载再本地转写；缺输入与无音轨分开报；模型按需选、发现不依赖 Homebrew，whisper Python 离线备选实跑 rc=0；声音核验只在出词可疑时跑。证据见 `public-local-transcript-refine/DONE.md`。
 
 **2026-12-05·XIAZAI-LINK-GUARD-20261205 laohan-xiazai 下载地址防线已补入。** Claude Code+GLM 窗口依 Jeffrey 常设「laohan Skill 使用中发现缺口即改」做 SURGICAL_FIX，按 DEV_RULES §4 低风险自验，未做独立复核。起因：Jeffrey 让下载某渠道页链接的安卓安装包，页面脚本显示地址由统计接口动态下发，接口两次（含按页面原样带公网 IP 字段的请求）都返回 `gopher://127.1:3000` 伪造的建仓请求而非安装包；按「先读返回值再抓」没有访问该链接，安装包未取得。只改 `laohan-xiazai/SKILL.md`「关键注意事项」一条与 CHANGELOG：外部站点或接口返回的下载地址先验协议与目标再抓，非 `http(s)` 或指向回环/内网的地址不访问、原样报告。改前针对性检查失败、改后通过；原有条文逐字未变、版本号未变，入口 5,370→5,548 字符；本仓登记表与视频工作流锁均不引用本 skill；两个宿主入口读回一致，新会话实际加载未在本会话复验。证据 `/Users/hanzhmacbookair/Documents/临时研究/E/hgs0025-cloudfront-20261205/`。未改脚本、路由顺序、授权或费用边界，未安装/打包/发布；Git 终态以实际回读为准。
 
