@@ -4,28 +4,34 @@
 
 ## 工具速查
 
-### 本机离线转写（本地音视频文件，不上传）
+### 本机离线转写（媒体已在本机，不外发）
 
-输入是本机文件，或用户要求离线、只在本机、不上传时走这一节：只用本机已装的命令和模型，不调外部 ASR、不下载模型、不装依赖、不把媒体发给任何服务。用户明确同意外发或付费后才用下方「语音转文字」表的第 1 档。对标批量转录与精确停顿、词级真值不在此路径，按项目合同现行路由。
+把本机音视频转成文字，全程只用本机已装的命令和模型：不调外部 ASR、不下载模型、不装依赖、不把媒体发给任何服务。媒体还不在本机时先定要不要取：只有链接且用户要求全程离线，就不下载，报告取不到；用户授权下载、只是不许外部转写，就按 `SKILL.md` 场景 A 现行路由下载后再回来。对标批量转录与精确停顿、词级真值不在此路径，按项目合同现行路由。
 
-**1. 核输入和工具。** 先 `ls -l "<媒体文件>"`、`command -v ffmpeg whisper-cli`。输入不存在、命令缺失都如实报缺项并停：不猜路径，不改走会联网的入口，不替用户安装或下载。
+**1. 核输入和工具。** `ls -l "<媒体文件>"`、`command -v ffmpeg whisper-cli`。
 
-**2. 定模型：显式路径优先，否则只认正式具名文件。**
+- 输入不存在：报告「输入不存在」并停，不猜路径。
+- ffmpeg 缺失：报告缺项并停。
+- whisper-cli 缺失：本机已装 whisper Python 且权重已在缓存时，用第 2 步末的 Python 路线；否则报告缺项。不替用户安装或下载。
 
-- 任务或用户给了模型路径就用该路径。路径不存在或不可读时原样报告（whisper-cli 退出 3、`model file not found`），不另选模型顶替。
-- 没给路径时在本机实际位置找，字面路径只作示例：
+**2. 选模型：用本机已有、可读的正式模型。**
+
+- 用户或任务指明模型路径就用它。路径不存在或不可读时原样报告（whisper-cli 退出 3、`model file not found`），不另选模型顶替，不下载。
+- 没指明时在已安装位置找，只认**可读的正式具名文件**：`ggml-large-v3.bin`、`ggml-large-v2.bin`、`ggml-large-v1.bin`、`ggml-medium.bin`、`ggml-small.bin`、`ggml-base.bin`、`ggml-tiny.bin`，以及名字带 `-q5_0`、`-q5_1` 的量化版。不取 `*.bin` 泛匹配，不取目录里排第一的：Homebrew 会把 `for-tests-ggml-tiny.bin`、`jfk.wav` 这类测试件放在同一目录，测试件退出 0 但正文为空，只有测试件等同没有模型。
+- 找哪里：有 Homebrew 时是 `$(brew --prefix)/share/whisper.cpp` 和公式真实路径下的 `share/whisper.cpp`；不依赖 Homebrew 时看 whisper-cli 真实位置旁边的 `share/whisper.cpp`；再加上用户指明的其它已安装目录。字面路径只是示例，逐个 `ls`，都没有就报告缺模型和已查过的目录，停。
 
 ```bash
-brew --prefix                          # Homebrew 前缀，如 /opt/homebrew
-brew --prefix whisper.cpp              # 公式前缀，通常是符号链接
-realpath "$(command -v whisper-cli)"   # 命令真实位置
+command -v brew >/dev/null && brew --prefix     # 有 Homebrew 才跑
+realpath "$(command -v whisper-cli)"            # 命令真实位置
+ls "$(dirname "$(dirname "$(realpath "$(command -v whisper-cli)")")")/share/whisper.cpp"
 ```
 
-  候选目录是 `<brew --prefix>/share/whisper.cpp` 和 `<公式真实路径>/share/whisper.cpp`，逐个 `ls`，哪个有可用模型就用哪个。只认其中**可读的正式具名文件**：`ggml-large-v3.bin`、`ggml-large-v2.bin`、`ggml-large-v1.bin`、`ggml-medium.bin`、`ggml-small.bin`、`ggml-base.bin`、`ggml-tiny.bin`，以及名字带 `-q5_0`、`-q5_1` 的量化版。
-- 不用 `*.bin` 泛匹配，不取目录里排第一的：Homebrew 会把 `for-tests-ggml-tiny.bin`、`jfk.wav` 这类测试件放进同一目录，测试件退出 0 但正文为空。候选目录里只有测试件等同没有模型。
-- 多个都在时取上面清单里靠前（更大）的一个，并报告所用模型。名字带 `.en` 的是英文专用模型，只能 `-l en`。
-- 一个都没有：报告缺模型和已查过的目录，停。不下载，不静默换引擎。
-- whisper-cli 不可用而本机已装 whisper Python 时可作备选，但先确认权重已在本地缓存（`~/.cache/whisper/`）：缺权重时该入口会自动联网下载，不能用于离线要求。
+- 有多个可用时按需选，并报告所用模型：长音频或只求快用 tiny、base、small，要质量用 medium 或 large；用户没偏好时先用 small。名字带 `.en` 的是英文专用模型，只能 `-l en`。
+- 只有 whisper Python 时：先 `ls ~/.cache/whisper/`，只调用其中已有的 `.pt` 同名模型，缺权重时该入口会自动联网下载。它默认自动检测语言，指定语言把 `language=None` 换成 `language='zh'` 这样的代码；必须 `print`，只取结果不打印时 stdout 为空。
+
+```bash
+python3 -c "import whisper,sys;m=whisper.load_model(sys.argv[1],device='cpu');r=m.transcribe(sys.argv[2],language=None);r=r if isinstance(r,dict) else vars(r);print(r['language']);print(r['text'].strip())" small "<产物前缀>.wav"
+```
 
 **3. 提音轨为 16k 单声道 WAV。** whisper-cli 只收 flac/mp3/ogg/wav，视频不能直喂（退出 11、`failed to read audio file`）。
 
@@ -34,7 +40,11 @@ ffmpeg -hide_banner -nostdin -v error -protocol_whitelist file,pipe \
   -i "<媒体文件>" -map 0:a:0 -ac 1 -ar 16000 -c:a pcm_s16le "<产物前缀>.wav"
 ```
 
-`-protocol_whitelist file,pipe` 把读取限在本机文件和管道，媒体内嵌的外链不会被访问。退出非零时读报文：`matches no streams` 表示文件没有音轨，`No such file or directory` 表示输入不存在，两者都如实报告「没有可转的语音」，不继续调 whisper。
+`-protocol_whitelist file,pipe` 把读取限在本机文件和管道。退出非零时读报文，分开报，不混为一谈，都不继续调 whisper：
+
+- `No such file or directory`：输入不存在。
+- `matches no streams`：文件在，但没有音轨，例如纯画面视频。
+- 其它报文：原样带给用户。
 
 **4. 语言用 whisper 的两位代码。** 用户说了语言就换成代码再传：中文/普通话 `zh`、英语 `en`、粤语 `yue`、日语 `ja`、韩语 `ko`。不把用户原话直接当 `-l` 的值：非法代码时 whisper-cli 报 `unknown language` 却仍退出 0、不出产物。没说语言或可能多语种时显式写 `-l auto`；`-l` 的默认值是 `en`，漏传就按英语处理。
 
@@ -46,26 +56,25 @@ whisper-cli -m "<模型>" -f "<产物前缀>.wav" -l <语言码> -otxt -of "<产
 
 需要字幕再加 `-osrt` 或 `-ovtt`；时间是模型分片级，不是精确时间戳。不默认加 `--vad`：它要另备 VAD 模型文件，没装时直接失败（退出 10）。
 
-**6. 以产物和声音证据为准，退出 0 不算成功。**
+**6. 以产物为准，退出 0 不算成功。**
 
 1. 读最终产物 `<产物前缀>.txt`：文件不存在，或去掉空白后为空，都按失败报告。stderr 里的 `auto-detected language` 一并带回。
-2. 无声的音轨上 whisper 常退出 0 并编出一两个词。用 ffmpeg 自带分析核一遍音轨：
+2. 正文正常就到此为止。出现下列任一情形才用 ffmpeg 自带分析核音轨：正文只有一两个词、片段极短、语句明显不通，或用户说这段本该有声或本该无声。无声的音轨上 whisper 常退出 0 并编出一两个词。
 
 ```bash
 ffmpeg -hide_banner -nostdin -i "<产物前缀>.wav" -af volumedetect -f null - 2>&1 | grep -E 'mean_volume|max_volume'
-ffmpeg -hide_banner -nostdin -i "<产物前缀>.wav" -af silencedetect=noise=-35dB:d=1 -f null - 2>&1 | grep 'silence_'
 ```
 
-   `max_volume` 接近数字静音（约 -60 dB 以下）且 `silence_duration` 覆盖整段时，报告「音轨没有可转的语音」，不把输出当内容（实测 3 秒数字静音为 -91.0 dB，whisper 输出 `you`）。阈值只作线索：`-35dB` 会把小声说话也算进静音，音量偏低而正文像完整语句时保留草稿并注明「音量偏低，待确认」，不设一刀切的分贝线。
+   `max_volume` 接近数字静音（约 -60 dB 以下）时报告「音轨没有可辨语音」，不把输出当内容（实测 3 秒数字静音为 -91.0 dB，whisper 输出 `you`）。它只作线索，不设一刀切的分贝线：音量偏低而正文像完整语句时保留草稿并注明「音量偏低，待确认」。仍拿不准，再把 `-af` 换成 `silencedetect=noise=-35dB:d=1` 看 `silence_duration` 是否覆盖整段。
 3. 非空不等于正确。small 及以下把近音词听错是常态（实测把 test 听成 chest）。交付时写明所用模型、语言参数和「草稿」，关键数字、专有名词请用户对听；不承诺全文准确。
 
 ### 语音转文字
 
 | 优先级 | 工具 | 命令 | 说明 |
 |--------|------|------|------|
-| 1 | 已授权的受控ASR入口 | 按现有受控调用器传音频；不source交互shell、不把Bearer放进argv/日志 | 仅在用户已同意外发和相应成本后使用；本机文件或要求离线、不上传时走上方「本机离线转写」。当前配额/成本与语言适用性先核，不能预设免费；对标拆稿仍优先对应reference的MLX large-v3分支 |
-| 2 | whisper-cli | `whisper-cli -m <模型> -f <16k单声道wav> -l <语言码> -otxt -of <产物前缀>` | 本地 C++，快；模型发现、先提音轨、语言码与结果核验见上方「本机离线转写」 |
-| 3 | whisper Python | `python3 -c "import whisper; ..."` (small 模型) | 本地预跑，不能把small标为最高精度；缺权重会自动联网下载，离线要求下先核 `~/.cache/whisper/` 已有该模型 |
+| 1 | 已授权的受控ASR入口 | 按现有受控调用器传音频；不source交互shell、不把Bearer放进argv/日志 | 仅在用户已同意外发和相应成本后使用；要求不上传、离线或只在本机处理时走上方「本机离线转写」。当前配额/成本与语言适用性先核，不能预设免费；对标拆稿仍优先对应reference的MLX large-v3分支 |
+| 2 | whisper-cli | `whisper-cli -m <模型> -f <16k单声道wav> -l <语言码> -otxt -of <产物前缀>` | 本地 C++，快；选模型、先提音轨、语言码与结果核验见上方「本机离线转写」 |
+| 3 | whisper Python | `python3 -c "import whisper; ..."` (small 模型) | 本地预跑，不能把small标为最高精度；缺权重会自动联网下载，离线时的用法见上方「本机离线转写」第 2 步 |
 | 4 | whisper-timestamped | `python3 -c "import whisper_timestamped; ..."` | 精确时间戳，字幕制作用 |
 
 ### 语音合成 / 音视频处理
