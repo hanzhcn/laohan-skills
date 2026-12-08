@@ -179,7 +179,7 @@ laohan-xuanti → laohan-chuangzuo → laohan-weigui → laohan-jiaozhun → lao
 | 🎨 **laohan-fengmianqiuzhi** | 秋芝套（可切换）：从 45 套模板库选 1 个最匹配模板，生成 3:4 / 4:3 / 16:9 三张带准确中文的封面 | "生成封面" |
 | 🖼️ **laohan-fengmianzhuzige** | 柱子哥套（默认）：背景板 + 真人层 + Remotion 文字层三层合成，3:4 原生 | "柱子哥封面" |
 | 🎬 **laohan-fenjingtishici** | 分镜提示词（FLUX / SDXL / Gemini，质量校验后拆分） | "拆分镜" |
-| 📑 **laohan-notebooklm** | 口播稿 → 幻灯片图片（NotebookLM，剪映直接用） | "做 PPT" |
+| 📑 **laohan-notebooklm** | 口播稿 → 幻灯片图片（NotebookLM，剪映直接用） | "用 NotebookLM 做 PPT" |
 | 🎥 **laohan-luping** | 录屏自动化（ffmpeg 物理屏 + Playwright 浏览器 → 1080p MP4） | "录屏" |
 | 🎬 **laohan-daoyan** | V5.1 导演预制（初稿 + 终审共用 director-state，停在等素材） | "做导演初稿" |
 | 🤖 **laohan-motion** | 数字人×Motion模板制作总入口：锁定稿→配音→口型→全库选型→门链→异模型复核→交付 | "创作 motion 视频" | 方法真源在视频项目 motion/mastery/，skill 是路由入口 |
@@ -210,7 +210,7 @@ laohan-xuanti → laohan-chuangzuo → laohan-weigui → laohan-jiaozhun → lao
 
 覆盖：视频下载 / 搜索聚合 / 网页提取 / 评论采集 / 语音转录 / 博主数据
 
-集成工具（常用项，共 20+）：opencli · agent-reach · AnySearch · yt-dlp · Scrapling · huashu-chrome · browser-use · web-access · Jina Reader · ffmpeg · whisper.cpp · tesseract · wx_video_download 等
+集成工具（常用项，共 20+）：opencli · agent-reach · AnySearch · yt-dlp · Scrapling · huashu-chrome · browser-use · web-access · Jina Reader · ffmpeg · whisper.cpp · tesseract 等
 
 ```
 你: 下载这个视频 / 搜一下 xxx / 读一下这个链接 / 帮我转文字
@@ -306,7 +306,7 @@ Mac + Windows 双平台安装包，装完直接用。基于 MITM 代理拦截视
 | [Playwright](https://playwright.dev/) | `npm i -g playwright && npx playwright install chromium` | laohan-xiazai（浏览器抓取）、laohan-luping（浏览器录屏） |
 | [tmux](https://github.com/tmux/tmux) | `brew install tmux` | laohan-luping（终端录屏） |
 | 硅基流动 API Key | 注册 [siliconflow.cn](https://siliconflow.cn)（免费） | laohan-xiazai（云端语音转录）、laohan-chuangzuo（语音转文字） |
-| [nlm CLI](https://pypi.org/project/notebooklm-mcp-cli/) + [poppler](https://poppler.freedesktop.org/) | `pip install notebooklm-mcp-cli` + `brew install poppler` | laohan-notebooklm（幻灯片生成） |
+| [NotebookLM CLI](https://github.com/jacob-bd/gemini-notebook-mcp-cli) + [poppler](https://poppler.freedesktop.org/) | 按上游安装 CLI，macOS 可用 `brew install poppler` | laohan-notebooklm（幻灯片生成） |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `brew install whisper-cpp` | laohan-xiazai / laohan-chuangzuo（本地语音转录） |
 
 > 本表只列常用增强项；降级链中的其余工具见各 skill 文档，按需安装。
