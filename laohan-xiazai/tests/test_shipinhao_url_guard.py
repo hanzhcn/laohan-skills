@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""shipinhao-yuanbao.py 地址防御的隔离桩测试：零网络、零文件写入。
+"""shipinhao-yuanbao.py 出站地址防御的隔离桩测试：零网络、零真实 socket、不写用户目录。
 
 运行：python3 -I -B laohan-xiazai/tests/test_shipinhao_url_guard.py
-所有解析都注入桩 resolver；OPENER 换成记录器，断言「拒绝即不发请求」。
+所有解析都注入桩 resolver 并计数；建连接入口换成记录器，断言「拒绝即不建连接」。
+正例走生产 opener 与标准 http.client：假传输层记录「连到哪个地址、TLS 用哪个主机名、请求头」。
 """
+import contextlib
 import importlib.util
+import io
 import os
 import socket
+import ssl
 import sys
+import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "shipinhao-yuanbao.py"
+SIGNED = "https://cdn.example/v.mp4?token=SIGNED-SECRET-9f&eid=77"
 
 
 def load():
@@ -22,12 +29,48 @@ def load():
 
 
 class Recorder:
+    """替身 opener：记下请求绑定的地址；拒绝类用例里到达这里即测试失败。"""
+
     def __init__(self):
         self.opened = []
 
     def open(self, req, timeout=None):
-        self.opened.append(req.full_url)
+        self.opened.append((req.host, tuple(getattr(req, "pinned_addrs", None) or ()), req.full_url))
         raise AssertionError("不应发请求: " + req.full_url)
+
+
+class FakeSocket:
+    """假传输层：收请求头，回放预设响应。"""
+
+    def __init__(self, response):
+        self._buf = response
+        self.sent = b""
+
+    def sendall(self, data):
+        self.sent += data
+
+    def makefile(self, mode="rb"):
+        return io.BytesIO(self._buf)
+
+    def setsockopt(self, *a):
+        pass
+
+    def settimeout(self, t):
+        pass
+
+    def close(self):
+        pass
+
+
+class FakeContext:
+    """记录 TLS 握手用的主机名（生产代码把它作为 server_hostname 传给 wrap_socket）。"""
+
+    def __init__(self):
+        self.sni = []
+
+    def wrap_socket(self, sock, server_hostname=None):
+        self.sni.append(server_hostname)
+        return sock
 
 
 def resolver(mapping):
@@ -40,11 +83,48 @@ def resolver(mapping):
 
 class GuardTest(unittest.TestCase):
     def setUp(self):
-        self.mod = load()
+        self.mod = m = load()
+        self.sock_made = []   # 真实 socket 构造记录（必须保持为空）
+        self.tcp = []         # 建连接入口收到的 (主机, 已验证地址)
+        self.dns = 0          # 解析次数
+        self.map = ["8.8.8.8"]
+        self.last_sock = None
+        self.ctx = FakeContext()
         self.rec = Recorder()
-        self.mod.OPENER = self.rec
-        # 保险：任何真实解析都视为测试失败
-        self.mod.socket.getaddrinfo = resolver(AssertionError("测试内不得真实解析"))
+        m.OPENER = self.rec
+        m._tcp_connect = self._tcp
+        self._real_dns, m.socket.getaddrinfo = m.socket.getaddrinfo, self._getaddrinfo
+        self._real_socket, m.socket.socket = m.socket.socket, self._no_socket
+        self._real_ctx, m.ssl.create_default_context = m.ssl.create_default_context, lambda: self.ctx
+
+    def tearDown(self):
+        m = self.mod
+        m.socket.getaddrinfo = self._real_dns
+        m.socket.socket = self._real_socket
+        m.ssl.create_default_context = self._real_ctx
+
+    # ---- 桩与记录器 ----
+    def _getaddrinfo(self, host, port, type=0):
+        self.dns += 1
+        return [(socket.AF_UNSPEC, socket.SOCK_STREAM, 0, "", (a, port)) for a in self.map]
+
+    def _tcp(self, host, addrs, timeout):
+        self.tcp.append((host, list(addrs)))
+        self.last_sock = FakeSocket(self.response)
+        return self.last_sock
+
+    def _no_socket(self, *a, **k):
+        self.sock_made.append(a)
+        raise AssertionError("测试内不得构造真实 socket")
+
+    def wire(self, response):
+        """生产 opener + 假 TLS 上下文 + 假传输层。"""
+        self.response = response
+        self.mod.OPENER = self.mod._build_opener()
+
+    def assert_no_connection(self):
+        self.assertEqual(self.tcp, [])
+        self.assertEqual(self.sock_made, [])
 
     # ---- 纯解析 ----
     def test_parse_accepts_https_dns_host(self):
@@ -66,6 +146,7 @@ class GuardTest(unittest.TestCase):
             with self.subTest(url=url):
                 with self.assertRaises(self.mod.UrlRefused):
                     self.mod.parse_https_url(url)
+        self.assert_no_connection()
 
     # ---- 解析为公网 ----
     def test_resolve_accepts_public_only(self):
@@ -87,10 +168,12 @@ class GuardTest(unittest.TestCase):
             with self.subTest(addrs=addrs):
                 with self.assertRaises(self.mod.UrlRefused):
                     m.assert_public_host("finder.example.com", resolver(addrs))
+        self.assert_no_connection()
 
     def test_resolve_failure_rejects(self):
         with self.assertRaises(self.mod.UrlRefused):
             self.mod.assert_public_host("nx.invalid", resolver(socket.gaierror(8, "nodename")))
+        self.assert_no_connection()
 
     def test_hex_literal_resolves_private_and_is_rejected(self):
         # 0x7f.1 是 127.0.0.1 的十六进制写法：纯解析放行，解析检查必须拒绝
@@ -98,6 +181,7 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(m.parse_https_url("https://0x7f.1/x"), "0x7f.1")
         with self.assertRaises(self.mod.UrlRefused):
             m.assert_public_host("0x7f.1", resolver(["127.0.0.1"]))
+        self.assert_no_connection()
 
     # ---- 接口请求：固定主机 ----
     def test_post_json_only_pinned_hosts(self):
@@ -110,21 +194,22 @@ class GuardTest(unittest.TestCase):
                 with self.assertRaises(m.UrlRefused):
                     m.post_json(url, {}, {})
         self.assertEqual(self.rec.opened, [])
+        self.assert_no_connection()
 
     def test_post_json_non_public_resolution_sends_nothing(self):
         m = self.mod
-        m.socket.getaddrinfo = resolver(["127.0.0.1"])
+        self.map = ["127.0.0.1"]
         with self.assertRaises(m.UrlRefused):
             m.post_json(m.YUANBAO_PARSE, {}, {})
         self.assertEqual(self.rec.opened, [])
+        self.assert_no_connection()
 
     def test_post_json_pinned_public_reaches_opener_once(self):
         m = self.mod
-        m.socket.getaddrinfo = resolver(["8.8.8.8"])
 
         class Ok(Recorder):
             def open(self, req, timeout=None):
-                self.opened.append(req.full_url)
+                self.opened.append((req.host, tuple(req.pinned_addrs), req.full_url))
                 class R:
                     def __enter__(s):
                         return s
@@ -138,7 +223,19 @@ class GuardTest(unittest.TestCase):
         ok = Ok()
         m.OPENER = ok
         self.assertEqual(m.post_json(m.FEED_API, {"a": 1}, {}), {"data": {"ok": 1}})
-        self.assertEqual(ok.opened, [m.FEED_API])
+        self.assertEqual(ok.opened, [("channels.weixin.qq.com", ("8.8.8.8",), m.FEED_API)])
+        self.assert_no_connection()
+
+    def test_post_json_connects_same_validated_addresses(self):
+        m = self.mod
+        self.wire(b'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 22'
+                  b'\r\nConnection: close\r\n\r\n{"data": {"ok": 1}}   ')
+        self.assertEqual(m.post_json(m.FEED_API, {"a": 1}, {}), {"data": {"ok": 1}})
+        self.assertEqual(self.dns, 1)
+        self.assertEqual(self.tcp, [("channels.weixin.qq.com", ["8.8.8.8"])])
+        self.assertEqual(self.ctx.sni, ["channels.weixin.qq.com"])
+        self.assertIn("Host: channels.weixin.qq.com", self.last_sock.sent.decode())
+        self.assertEqual(self.sock_made, [])
 
     # ---- 下载入口与重定向 ----
     def test_open_media_refused_without_request(self):
@@ -147,21 +244,105 @@ class GuardTest(unittest.TestCase):
             with self.subTest(url=url):
                 with self.assertRaises(m.UrlRefused):
                     m.open_media(url)
-        m.socket.getaddrinfo = resolver(["10.0.0.5"])
+        self.map = ["10.0.0.5"]
         with self.assertRaises(m.UrlRefused):
             m.open_media("https://finder.example.com/x.mp4")
         self.assertEqual(self.rec.opened, [])
+        self.assert_no_connection()
+
+    def test_media_connects_same_validated_addresses_with_original_tls_host(self):
+        """正例：普通 https 原主机放行；连接桩收到的就是那一次验证过的地址，TLS 主机名仍是原主机。"""
+        m = self.mod
+        self.map = ["8.8.8.8", "2606:4700::1111"]
+        self.wire(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: 5"
+                  b"\r\nConnection: close\r\n\r\nhello")
+        with m.open_media("https://finder.example.com/v.mp4?token=SIGNED") as resp:
+            self.assertEqual(resp.read(), b"hello")
+        self.assertEqual(self.dns, 1)   # 只解析一次：连接前没有第二次 DNS
+        self.assertEqual(self.tcp, [("finder.example.com", ["2606:4700::1111", "8.8.8.8"])])  # 与验证结果是同一份（已排序）
+        self.assertEqual(self.ctx.sni, ["finder.example.com"])
+        self.assertIn("Host: finder.example.com", self.last_sock.sent.decode())
+        self.assertEqual(self.sock_made, [])
+
+    def test_download_end_to_end_uses_one_resolution(self):
+        """下载全程只解析一次；同一次解析之后答案再变也影响不到连接。"""
+        m = self.mod
+        body = b"\x00" * 20000
+        self.wire(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: %d"
+                  b"\r\nConnection: close\r\n\r\n" % len(body) + body)
+        m.resolve_media = lambda text: ("https://finder.example.com/v.mp4", "描述", "12345678abcdef90")
+        with tempfile.TemporaryDirectory() as d:
+            m.DOWNLOAD_DIR = d
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = m.cmd_download("分享文本", ["finder.example.com"])
+            final = sorted(Path(d).iterdir())
+            self.assertEqual([p.name for p in final], ["描述_abcdef90.mp4"])
+            self.assertEqual(final[0].stat().st_size, 20000)
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.dns, 1)
+        self.assertEqual(self.tcp, [("finder.example.com", ["8.8.8.8"])])
+        self.assertEqual(self.ctx.sni, ["finder.example.com"])
+        self.assertEqual(self.sock_made, [])
+
+    def test_unbound_request_is_never_connected(self):
+        m = self.mod
+        self.wire(b"")
+        req = urllib.request.Request("https://finder.example.com/v.mp4")
+        with self.assertRaises(m.UrlRefused):
+            m.OPENER.open(req, timeout=5)
+        self.assert_no_connection()
 
     def test_redirect_is_refused(self):
-        with self.assertRaises(self.mod.RefusedRedirect):
-            self.mod._NoRedirect().redirect_request(None, None, 302, "Found", {}, "https://other.example/x")
+        with self.assertRaises(self.mod.RefusedRedirect) as cm:
+            self.mod._NoRedirect().redirect_request(None, None, 302, "Found", {}, SIGNED)
+        self.assertEqual(str(cm.exception), "HTTP 302")
+        self.assertEqual(cm.exception.code, 302)
+
+    def test_redirect_reports_status_code_only(self):
+        """重定向只给状态码：目标地址、响应头都不进异常和命令行输出。"""
+        m = self.mod
+        self.wire(("HTTP/1.1 302 Found\r\nLocation: %s\r\nContent-Length: 0"
+                   "\r\nX-Request-Id: meta-9\r\n\r\n" % SIGNED).encode())
+        with self.assertRaises(m.RefusedRedirect) as cm:
+            m.open_media("https://finder.example.com/v.mp4")
+        self.assertEqual(str(cm.exception), "HTTP 302")
+        with self.assertRaises(m.UrlRefused) as cm:
+            m.post_json(m.YUANBAO_PARSE, {}, {})
+        text = str(cm.exception)
+        self.assertEqual(self.tcp, [("finder.example.com", ["8.8.8.8"]), ("yuanbao.tencent.com", ["8.8.8.8"])])
+        with tempfile.TemporaryDirectory() as d:
+            m.DOWNLOAD_DIR = d
+            m.resolve_media = lambda t: ("https://finder.example.com/v.mp4", "描述", "12345678abcdef90")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(m.cmd_download("分享文本", ["finder.example.com"]), 1)
+            self.assertEqual(os.listdir(d), [])   # .part 不残留
+        for leaked in ("SIGNED-SECRET-9f", "eid=77", "cdn.example", "meta-9", "http"):
+            self.assertNotIn(leaked, text + out.getvalue())
+        self.assertIn("HTTP 302", text)
+        self.assertIn("HTTP 302", out.getvalue())
+
+    def test_http_error_keeps_code_only(self):
+        m = self.mod
+        self.wire(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nX-Request-Id: meta-9\r\n\r\n")
+        with self.assertRaises(m.ApiHttpError) as cm:
+            m.post_json(m.YUANBAO_PARSE, {}, {})
+        self.assertEqual(cm.exception.code, 404)
+        self.assertNotIn("meta-9", repr(cm.exception))
 
     def test_opener_has_no_proxy_and_no_plain_handlers(self):
-        kinds = [type(h).__name__ for h in self.mod._build_opener().handlers]
-        for absent in ("HTTPHandler", "FileHandler", "FTPHandler", "DataHandler", "HTTPRedirectHandler"):
+        handlers = self.mod._build_opener().handlers
+        kinds = [type(h).__name__ for h in handlers]
+        for absent in ("HTTPHandler", "FileHandler", "FTPHandler", "DataHandler", "HTTPRedirectHandler", "HTTPSHandler"):
             self.assertNotIn(absent, kinds)
-        self.assertIn("HTTPSHandler", kinds)
+        self.assertIn("_PinnedHTTPSHandler", kinds)
         self.assertIn("_NoRedirect", kinds)
+        self.assertTrue(any(isinstance(h, urllib.request.HTTPSHandler) for h in handlers))
+
+    def test_production_tls_context_verifies_hostname(self):
+        ctx = self._real_ctx()
+        self.assertTrue(ctx.check_hostname)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
 
     # ---- 显式主机许可 ----
     def test_host_allowed(self):
@@ -176,6 +357,7 @@ class GuardTest(unittest.TestCase):
         self.assertFalse(m.host_allowed("finder.example.com.evil.example", allow))
         self.assertFalse(m.host_allowed("notexample.net", allow))
         self.assertFalse(m.host_allowed("finder.example.com", []))
+        self.assert_no_connection()
 
     # ---- 命令行入口（零网络） ----
     def test_check_url_cli(self):
@@ -183,30 +365,32 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(m.cmd_check_url(["https://finder.example.com/a"]), 0)
         self.assertEqual(m.cmd_check_url(["gopher://127.1:3000"]), 1)
         self.assertEqual(m.cmd_check_url(["https://127.0.0.1/x", "--resolve"]), 1)
-        m.socket.getaddrinfo = resolver(["192.168.1.1"])
+        self.map = ["192.168.1.1"]
         self.assertEqual(m.cmd_check_url(["https://finder.example.com/x", "--resolve"]), 1)
-        m.socket.getaddrinfo = resolver(["8.8.8.8"])
+        self.map = ["8.8.8.8"]
         self.assertEqual(m.cmd_check_url(["https://finder.example.com/x", "--resolve"]), 0)
         self.assertEqual(m.cmd_check_url([]), 2)
         self.assertEqual(self.rec.opened, [])
+        self.assert_no_connection()
 
     def test_download_without_permission_writes_nothing(self):
         m = self.mod
         m.resolve_media = lambda text: ("https://finder.example.com/v.mp4", "描述", "12345678abcdef90")
         m.DOWNLOAD_DIR = "/nonexistent-guard-test-dir"
-        m.socket.getaddrinfo = resolver(["8.8.8.8"])
         self.assertEqual(m.cmd_download("分享文本", []), 3)
         self.assertFalse(os.path.exists("/nonexistent-guard-test-dir"))
         self.assertEqual(self.rec.opened, [])
+        self.assert_no_connection()
 
     def test_download_refused_address_writes_nothing(self):
         m = self.mod
         m.resolve_media = lambda text: ("https://finder.example.com/v.mp4", "描述", "12345678abcdef90")
         m.DOWNLOAD_DIR = "/nonexistent-guard-test-dir"
-        m.socket.getaddrinfo = resolver(["10.0.0.5"])
+        self.map = ["10.0.0.5"]
         self.assertEqual(m.cmd_download("分享文本", ["finder.example.com"]), 1)
         self.assertFalse(os.path.exists("/nonexistent-guard-test-dir"))
         self.assertEqual(self.rec.opened, [])
+        self.assert_no_connection()
 
     def test_share_url_needs_weixin_host(self):
         m = self.mod
@@ -219,4 +403,4 @@ class GuardTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    sys.exit(unittest.main(verbosity=2, exit=False).result.wasSuccessful() is True and 0 or 1)
+    sys.exit(0 if unittest.main(verbosity=2, exit=False).result.wasSuccessful() else 1)

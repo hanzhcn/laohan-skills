@@ -87,7 +87,7 @@ opencli doctor
 | 小红书 | `opencli xiaohongshu download`（需 Browser Bridge） | agent-reach | Jina Reader | — |
 | 知乎 | `opencli zhihu` | Jina Reader | — | — |
 | 公众号 | `opencli weixin download`（导出 Markdown） | `fetch.py` | agent-reach | Jina Reader |
-| 视频号 | 元宝路线 `scripts/shipinhao-yuanbao.py`（两个固定 https 接口；返回的视频主机未获 `--allow-host` 许可时只解析不下载，用前查时效，见 `references/other-platforms.md`） | 手工流程：用户在微信客户端内自行保存（skill 不装证书、不改代理） | — | — |
+| 视频号 | 元宝路线 `scripts/shipinhao-yuanbao.py`（两个固定 https 接口，连接只用同一次验证过的地址；返回的视频主机未获 `--allow-host` 许可时只解析不下载，用前查时效，见 `references/other-platforms.md`） | 手工流程：用户在微信客户端内自行保存（skill 不装证书、不改代理） | — | — |
 | 快手 | KS-Downloader（[JoeanAmier/KS-Downloader](https://github.com/JoeanAmier/KS-Downloader) release 下载程序，贴分享链接） | 网页版 kuaishou.com + 浏览器 network 抓视频流（huashu-chrome/Playwright） | — | — |
 | Instagram | gallery-dl（`pip3 install gallery-dl`，需登录 cookie，Reels/图集全支持） | instaloader（`pip3 install instaloader`，元数据强） | — | — |
 | Twitter/X 图集视频 | gallery-dl（同上，配 cookie） | agent-reach（读推文） | — | — |
