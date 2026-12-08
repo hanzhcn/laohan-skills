@@ -22,12 +22,15 @@
   · 只向两个固定 https 接口主机发请求：TLS 主机校验、不跟重定向、不继承环境/系统代理。
   · 站点返回的视频地址：仅 https、443、DNS 主机名，且全部解析结果为公网地址才可能下载；
     主机未获显式许可（--allow-host 或 SHIPINHAO_MEDIA_HOSTS）时默认不下载，退出码 3。
+  · 实际连接只用同一次解析验证过的地址（不按主机名二次解析），TLS 的 SNI 与证书校验仍用原主机名；
+    重定向只报状态码，不回显目标地址（可能带签名参数）。
 
 依赖：python3 + playwright(login 用；download 仅标准库)。
   pip3 install playwright && playwright install chromium
 
 注意：接口为逆向元宝/视频号行为，随时可能失效（已知：Step2 合法返回 201）。
 """
+import http.client
 import ipaddress
 import json
 import os
@@ -158,21 +161,66 @@ class UrlRefused(Exception):
 
 
 class RefusedRedirect(Exception):
-    pass
+    """只带状态码：重定向目标可能含签名参数，不回显。"""
+
+    def __init__(self, code: int):
+        super().__init__(f"HTTP {code}")
+        self.code = code
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """任何重定向都不跟：重定向目标无法在原许可内核实。"""
+    """任何重定向都不跟：重定向目标无法在原许可内核实。只报状态码，不回显目标地址。"""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise RefusedRedirect(f"HTTP {code} → {newurl[:120]}")
+        raise RefusedRedirect(code)
+
+
+def _tcp_connect(host: str, addrs: list, timeout):
+    """只用同一次验证过的数字地址建连接，不按主机名做第二次解析。"""
+    last = None
+    for text in addrs:
+        ip = ipaddress.ip_address(text)
+        target = (text, 443, 0, 0) if ip.version == 6 else (text, 443)
+        sock = socket.socket(ip.family, socket.SOCK_STREAM)
+        sock.settimeout(timeout)
+        try:
+            sock.connect(target)
+            return sock
+        except OSError as e:
+            last = e
+            sock.close()
+    raise last if last is not None else OSError("无已验证地址")
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """TLS 仍按原主机名做 SNI 与证书校验；TCP 只连已验证地址。"""
+
+    def __init__(self, host, addrs, **kw):
+        super().__init__(host, **kw)
+        self._create_connection = (
+            lambda address, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None:
+            _tcp_connect(host, addrs, timeout))
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    """实际连接入口：没有绑定「本次验证地址」的请求一律不连。"""
+
+    def https_open(self, req):
+        addrs = getattr(req, "pinned_addrs", None)
+        host = parse_https_url(req.full_url)
+        if not addrs:
+            raise UrlRefused(f"请求未绑定已验证地址，不连接：{host}")
+
+        def make(_host, **kw):
+            return _PinnedHTTPSConnection(host, addrs=list(addrs), **kw)
+        return self.do_open(make, req, context=self._context)
 
 
 def _build_opener():
     od = urllib.request.OpenerDirector()
     for handler in (
             urllib.request.ProxyHandler({}),  # 不继承环境/系统代理
-            urllib.request.HTTPSHandler(context=ssl.create_default_context()),  # 普通 TLS 主机校验
+            _PinnedHTTPSHandler(context=ssl.create_default_context()),  # 普通 TLS 主机校验，只连已验证地址
             urllib.request.HTTPDefaultErrorHandler(),
             _NoRedirect(),
             urllib.request.HTTPErrorProcessor(),
@@ -247,16 +295,17 @@ def post_json(url: str, body: dict, headers: str) -> dict:
     host = parse_https_url(url)
     if host not in API_HOSTS:
         raise UrlRefused(f"接口主机不在固定清单内：{host}")
-    assert_public_host(host)
+    addrs = assert_public_host(host)
     data = json.dumps(body).encode()
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    req.pinned_addrs = addrs  # 连接只用这一次解析验证过的地址
     try:
         with OPENER.open(req, timeout=60) as resp:
             raw = resp.read().decode()
     except urllib.error.HTTPError as e:
         raise ApiHttpError(e.code) from None
     except RefusedRedirect as e:
-        raise UrlRefused(f"接口返回重定向，已拒绝：{e}") from None
+        raise UrlRefused(f"接口返回重定向（HTTP {e.code}），已拒绝") from None
     return json.loads(raw) if raw.strip() else {}
 
 
@@ -351,10 +400,13 @@ def resolve_media(share_text: str):
     return video, (info.get("description") or eid), eid
 
 
-def open_media(video: str):
-    """下载的实际连接入口：通过检查的同一个地址才交给 opener，不跟重定向。"""
-    assert_public_host(parse_https_url(video))
+def open_media(video: str, addrs=None):
+    """下载的实际连接入口：只用刚验证的那一次解析结果连接，TLS 按原主机名校验，不跟重定向。"""
+    host = parse_https_url(video)
+    if addrs is None:
+        addrs = assert_public_host(host)
     req = urllib.request.Request(video, headers={"User-Agent": UA})
+    req.pinned_addrs = addrs
     return OPENER.open(req, timeout=300)
 
 
@@ -405,7 +457,7 @@ def cmd_download(share_text: str, allow: list) -> int:
     part = out + ".part"
     print(f"下载中 → {out}")
     try:
-        with open_media(video) as resp, open(part, "wb") as f:
+        with open_media(video, addrs) as resp, open(part, "wb") as f:
             ctype = resp.headers.get("Content-Type", "")
             if "text/html" in ctype.lower():
                 print("✗ 返回的是 HTML 页面不是视频（链接被拦截/过期）")
@@ -421,7 +473,7 @@ def cmd_download(share_text: str, allow: list) -> int:
         _drop(part)
         return 1
     except RefusedRedirect as e:
-        print(f"✗ 视频地址返回重定向，已拒绝：{e}")
+        print(f"✗ 视频地址返回重定向（HTTP {e.code}），已拒绝；不跟、不回显目标地址")
         _drop(part)
         return 1
     except (urllib.error.URLError, TimeoutError) as e:
