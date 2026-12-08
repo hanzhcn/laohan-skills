@@ -338,7 +338,8 @@ const searchLocal = async (query, perPage, library) => {
 
 const run = (command, commandArgs) => {
   const result = spawnSync(command, commandArgs, {encoding: 'utf8'});
-  if (result.status !== 0) throw new Error(command + ' 失败: ' + (result.stderr || result.stdout).trim());
+  if (result.error) throw new Error(command + ' 无法运行：' + (result.error.code || result.error.name));
+  if (result.status !== 0) throw new Error(command + ' 失败：' + (result.stderr || result.stdout || result.signal || '').trim());
   return result.stdout;
 };
 
@@ -418,6 +419,7 @@ const streamRemoteToFile = async (candidate, destination) => {
     });
   } finally {
     clearTimeout(timer);
+    if (!response.complete) response.destroy();
     output.destroy();
   }
 };
