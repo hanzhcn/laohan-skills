@@ -175,7 +175,7 @@ B-roll animation compositing for legacy episodes or when Remotion/HyperFrames is
 | 🎨 **laohan-fengmianqiuzhi** | Qiuzhi set (switchable): 1 best-fit template from 45, rendered at 3:4 / 4:3 / 16:9 with accurate Chinese text | "生成封面" |
 | 🖼️ **laohan-fengmianzhuzige** | TzFilm set (default): background plate + real-person layer + Remotion text layer, native 3:4 | "柱子哥封面" |
 | 🎬 **laohan-fenjingtishici** | Storyboard prompts (FLUX / SDXL / Gemini, quality-validated) | "拆分镜" |
-| 📑 **laohan-notebooklm** | Script → slide images (NotebookLM, ready for video editors) | "做 PPT" |
+| 📑 **laohan-notebooklm** | Script → slide images (NotebookLM, ready for video editors) | "Make slides with NotebookLM" |
 | 🎥 **laohan-luping** | Screen recording automation (ffmpeg physical screen + Playwright browser → 1080p MP4) | "录屏" |
 | 🎬 **laohan-daoyan** | V5.1 director pre-production (draft + final review share director-state, stops for footage) | "做导演初稿" |
 | 🔄 **laohan-duopingtai** | Multi-platform rewrite (script → Douyin / Xiaohongshu / WeChat 3 versions) | "多平台改写" |
@@ -205,7 +205,7 @@ Tier 6  Precision       → Playwright (code-level control)
 
 Covers: Video download / search aggregation / web extraction / comment scraping / speech transcription / creator data
 
-Integrated tools (common selection, 20+ total): opencli · agent-reach · AnySearch · yt-dlp · Scrapling · huashu-chrome · browser-use · web-access · Jina Reader · ffmpeg · whisper.cpp · tesseract · wx_video_download, etc.
+Integrated tools (common selection, 20+ total): opencli · agent-reach · AnySearch · yt-dlp · Scrapling · huashu-chrome · browser-use · web-access · Jina Reader · ffmpeg · whisper.cpp · tesseract, etc.
 
 ```
 You: 下载这个视频 / 搜一下 xxx / 读一下这个链接 / 帮我转文字
@@ -288,7 +288,7 @@ Mac + Windows installer packages. Install and use directly. Based on MITM proxy 
 | [Playwright](https://playwright.dev/) | `npm i -g playwright && npx playwright install chromium` | laohan-xiazai (browser scraping), laohan-luping (browser recording) |
 | [tmux](https://github.com/tmux/tmux) | `brew install tmux` | laohan-luping (terminal recording) |
 | SiliconFlow API Key | Register at [siliconflow.cn](https://siliconflow.cn) (free) | laohan-xiazai (cloud transcription), laohan-chuangzuo (speech-to-text) |
-| [nlm CLI](https://pypi.org/project/notebooklm-mcp-cli/) + [poppler](https://poppler.freedesktop.org/) | `pip install notebooklm-mcp-cli` + `brew install poppler` | laohan-notebooklm (slide generation) |
+| [NotebookLM CLI](https://github.com/jacob-bd/gemini-notebook-mcp-cli) + [poppler](https://poppler.freedesktop.org/) | Follow the upstream CLI setup and use `brew install poppler` on macOS | laohan-notebooklm (slide generation) |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `brew install whisper-cpp` | laohan-xiazai / laohan-chuangzuo (local transcription) |
 
 > This table lists common enhancements only; other tools in the fallback chain are documented in each skill and installed on demand.
