@@ -46,12 +46,19 @@ description: 视频爆款评分与自校准闭环。发布前对成片发布包�
 
 机制新建或 rubric 改版时，用 rubric 给历史已发布视频的发布包打分，与真实数据对比验证区分度（例：17 倍差爆款应显著最高分、塌方期应低分）。backtest 不通过 = rubric 区分度不足，禁止定稿。
 
+### CLI 用法（`scripts/pingfen.py`，纯 stdlib）
+
+- `score --episode <EP> --dims dims.json --rationale rationale.json [--created-at <ISO-8601>] [--notes …] [--allow-missing] [--stdout-only]`：dims 是 `{维度: 0-5 分}`；rationale 是 `{维度: 一句话理由}`，写入预测文件的 `dimension_rationale`，`report` 的依据列读它。不带 `--rationale` 仍可评分（旧调用兼容），报告依据列显示「未记录理由」；带了则每个已评分维度都必须有非空理由，缺则非 0 退出（`--allow-missing` 显式放行记部分）。
+- 未传 `--created-at` 时写入生成当时的本地 ISO-8601 时间（不再写 `UNSET`）；显式传入则原样保留。已有 `UNSET` 旧预测照常可读，不改历史。
+- 维度分必须是有限数字且在 0–5：bool、字符串、null、NaN/Infinity 一律 `ERROR:` 非 0 退出，不写预测文件。
+- `actual --data data.json --baseline baseline.json [--stdout-only]`：`plays` 必须是正整数读数（bool/字符串/非有限/0/负数/小数/超出计数范围一律 `ERROR:` 非 0 退出，不写 actual）。平台无数据或 0 播放不出正式等级，按「失败与边界」记 `PENDING(window)`。`bounce_2s`、`completion_rate` 是 0–100 的百分率；`share_k`、`comment_k`、`like_fav_follower_k` 是非负数，类型或范围不对同样非 0 退出。
+
 ## 硬规则
 
 1. 预测段 immutable；ACTUAL 数据必须来自真实回收链路，禁止编造/外推冒充实测。
 2. 校准必须留下预测-实际对照与归因记录（`calibration-log.jsonl`），无记录不得宣称已校准。
 3. rubric 权重只能经 CALIBRATE 流程变更（版本化+回测），禁止拍脑袋直接改权重。
-4. 脚本负测：`pingfen.py` 对缺输入/非法档位/越界权重必须非 0 退出；预测文件已存在时 `score --write` 拒绝覆盖（FORCE 不存在）。
+4. 脚本负测：`pingfen.py` 对缺输入/非法档位/越界权重必须非 0 退出；预测文件已存在时 `score` 拒绝覆盖（FORCE 不存在）；维度分不是有限数字（含 bool）、`actual` 的非正/非整数/超范围播放与越界比率同样非 0 退出，且不留下预测或 actual 文件。
 5. 评分与发布解耦：低分不自动拦截交付（交付门是各质量硬门），评分是预测与学习工具；高风险信号（如 D 档预测+关键维度 0 分）在交付消息中显著提示 Jeffrey。
 
 ## 失败与边界

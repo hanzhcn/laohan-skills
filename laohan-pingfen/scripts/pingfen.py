@@ -9,6 +9,7 @@ import argparse
 import json
 import math
 import sys
+from datetime import datetime
 from pathlib import Path
 
 GRADE_ORDER = ["D", "C", "B", "A", "S"]  # 低→高
@@ -39,6 +40,28 @@ def load_json(path):
         die(f"invalid json {path}: {e}")
 
 
+MAX_PLAYS = 2 ** 53 - 1  # JSON 安全整数上限；超出即不是有效播放计数
+
+
+def valid_number(value, name, lo=None, hi=None, integer=False):
+    """业务数值门：bool/非数/非有限/越界一律 ERROR 非 0 退出；合法值原样返回。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        die(f"{name} must be a number, got {type(value).__name__}: {value!r}")
+    if isinstance(value, float) and not math.isfinite(value):
+        die(f"{name} must be finite, got {value!r}")
+    if integer and isinstance(value, float) and not value.is_integer():
+        die(f"{name} must be an integer count, got {value!r}")
+    if lo is not None and value < lo:
+        die(f"{name} out of range: {value!r} (must be >= {lo})")
+    if hi is not None and value > hi:
+        die(f"{name} out of range: {value!r} (must be <= {hi})")
+    return value
+
+
+def now_iso():
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
 def score_to_grade(total):
     for th, g in SCORE_GRADE:
         if total >= th:
@@ -64,8 +87,9 @@ def extract_rows(snapshot):
     for r in rows:
         m = r.get("metrics") or {}
         plays = (m.get("plays") or {}).get("value")
-        if not isinstance(plays, (int, float)) or plays <= 0:
+        if plays is None:
             die(f"row missing plays: {str(r.get('title_first_line'))[:40]}")
+        plays = valid_number(plays, "row plays", lo=1, hi=MAX_PLAYS, integer=True)
         def val(k):
             v = (m.get(k) or {}).get("value")
             return v if isinstance(v, (int, float)) else 0
@@ -117,6 +141,8 @@ def cmd_baseline(args):
 
 def cmd_score(args):
     dims = load_json(args.dims)
+    if not isinstance(dims, dict):
+        die(f"dims must be a JSON object {{dimension: score}}: {args.dims}")
     unknown = set(dims) - set(DIMENSIONS)
     if unknown:
         die(f"unknown dimensions: {sorted(unknown)}; valid={sorted(DIMENSIONS)}")
@@ -126,16 +152,32 @@ def cmd_score(args):
     total_w = sum(DIMENSIONS.values())
     if abs(total_w - 1.0) > 1e-6:
         die(f"rubric weights sum {total_w} != 1.0")
+    rationale = {}
+    if args.rationale:
+        rationale = load_json(args.rationale)
+        if not isinstance(rationale, dict):
+            die(f"rationale must be a JSON object {{dimension: reason}}: {args.rationale}")
+        unknown = set(rationale) - set(DIMENSIONS)
+        if unknown:
+            die(f"unknown rationale dimensions: {sorted(unknown)}; valid={sorted(DIMENSIONS)}")
+        for k, v in rationale.items():
+            if not isinstance(v, str) or not v.strip():
+                die(f"rationale {k} must be a non-empty string")
+        lacking = [k for k in dims if k not in rationale]
+        if lacking and not args.allow_missing:
+            die(f"missing rationale for dimensions: {lacking} (use --allow-missing to record partial)")
     for k, v in dims.items():
+        valid_number(v, f"dim {k} score")
         if not (0 <= v <= 5):
             die(f"dim {k} score {v} out of [0,5]")
     total = round(sum(dims.get(k, 0) / 5 * w for k, w in DIMENSIONS.items()) * 100, 1)
     report = {
         "episode": args.episode,
         "rubric_version": args.rubric_version,
-        "created_at": args.created_at or "UNSET",
+        "created_at": args.created_at or now_iso(),
         "mode": "PREDICT",
         "dimension_scores": dims,
+        "dimension_rationale": rationale,
         "weights": {k: w for k, w in DIMENSIONS.items() if k in dims},
         "total": total,
         "grade": score_to_grade(total),
@@ -158,23 +200,37 @@ def cmd_score(args):
 def cmd_actual(args):
     data = load_json(args.data)
     base = load_json(args.baseline)
+    if not isinstance(data, dict) or not isinstance(base, dict):
+        die("actual data and baseline must be JSON objects")
     required = ["episode", "window", "plays"]
     for k in required:
         if k not in data:
             die(f"actual data missing field: {k}")
     if data["window"] in ("13h", "first_read"):
         die("13h 内读数无判定效力（EP08 判例），拒绝出正式等级")
+    # 先过数值门再计算：任何无效读数都在落盘前业务拒绝，不留下正式 actual
+    raw = data["plays"]
+    if raw is None or (type(raw) in (int, float) and raw == 0):
+        die("plays is 0/None: platform no data or zero plays, no formal grade (record PENDING(window))")
+    plays = valid_number(raw, "plays", lo=1, hi=MAX_PLAYS, integer=True)
+    for k in ("share_k", "comment_k", "bounce_2s", "like_fav_follower_k"):
+        if k in data and data[k] is None:
+            die(f"metric {k} is null: platform no data, no formal grade (record PENDING(window))")
+    for k in ("share_k", "comment_k", "like_fav_follower_k"):
+        if data.get(k) is not None:
+            valid_number(data[k], k, lo=0)
+    for k in ("bounce_2s", "completion_rate"):
+        if data.get(k) is not None:
+            valid_number(data[k], f"{k} (percent 0-100)", lo=0, hi=100)
     works = base.get("works") or die("baseline has no works")
     plays_vals = sorted(w["plays"] for w in works)
-    for arr, key in ((works, "share_k"), (works, "comment_k")):
-        _ = key
     share_vals = sorted(w.get("share_k", 0) for w in works)
     comm_vals = sorted(w.get("comment_k", 0) for w in works)
     bounce_vals = sorted(w.get("bounce_2s", 0) for w in works)
     retain_vals = sorted(w.get("like_fav_follower_k", 0) for w in works)
     med = base["median_plays"]
 
-    p_plays = pct_rank(plays_vals, data["plays"])
+    p_plays = pct_rank(plays_vals, plays)
     p_share = pct_rank(share_vals, data.get("share_k", 0))
     p_comm = pct_rank(comm_vals, data.get("comment_k", 0))
     p_bounce_inv = 1 - pct_rank(bounce_vals, data.get("bounce_2s", 0))  # 跳出越低越好
@@ -184,7 +240,7 @@ def cmd_actual(args):
                    "bounce_inv": p_bounce_inv, "retain_k": p_retain}.items()), 1)
 
     # 等级：播放主导 + 结构证据
-    mult = data["plays"] / med if med else 0
+    mult = plays / med if med else 0
     if mult >= 3 or p_plays >= 0.9:
         grade = "S"
     elif p_plays >= 0.75:
@@ -212,7 +268,7 @@ def cmd_actual(args):
     report = {
         "episode": data["episode"], "mode": "ACTUAL", "window": data["window"],
         "source": data.get("source", "UNSET"),
-        "plays": data["plays"], "vs_median": round(mult, 2),
+        "plays": plays, "vs_median": round(mult, 2),
         "metrics": {k: data.get(k) for k in ("share_k", "comment_k", "bounce_2s", "completion_rate", "like_fav_follower_k")},
         "percentiles": {"plays": p_plays, "share_k": p_share, "comment_k": p_comm,
                         "bounce_inv": round(p_bounce_inv, 3), "retain": p_retain},
@@ -248,10 +304,14 @@ def cmd_report(args):
              f"**总分 {pred['total']}/100 · 档位 {pred['grade']}** · 评分时间 {pred.get('created_at','?')}（预测不可改）", ""]
     if pred.get("predicted_plays_anchor"):
         lines += [f"- 播放预期锚：{pred['predicted_plays_anchor']}", ""]
+    cell = lambda k: str(rationale.get(k) or "").replace("|", "\\|").replace("\n", " ").strip() or "—（未记录理由）"
     lines += ["| 维度 | 得分 | 一句话依据 |", "|---|---|---|"]
     for k in ["T1", "T2", "T3", "T4", "F1", "F2", "F3", "R1", "R2", "Q1"]:
         if k in dim_scores:
-            lines.append(f"| {DIM_NAMES[k]}（{k}） | {dim_scores[k]}/5 | {rationale.get(k, '—')} |")
+            lines.append(f"| {DIM_NAMES[k]}（{k}） | {dim_scores[k]}/5 | {cell(k)} |")
+    lacking = [k for k in dim_scores if not rationale.get(k)]
+    if lacking:
+        lines += ["", f"**⚠ 依据缺失**：{len(lacking)} 个维度未记录一句话理由（{'、'.join(lacking)}）——旧预测或 score 未传 --rationale；归因时不得当作已留理由。"]
     if pred.get("env_risk"):
         lines += ["", f"**⚠ 环境风险**：{pred['env_risk']}"]
     if pred.get("notes"):
@@ -345,7 +405,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("baseline"); b.add_argument("--snapshot", required=True); b.add_argument("--out", required=True); b.set_defaults(fn=cmd_baseline)
     s = sub.add_parser("score"); s.add_argument("--episode", required=True); s.add_argument("--dims", required=True)
-    s.add_argument("--rubric-version", default="v1.0"); s.add_argument("--created-at"); s.add_argument("--notes")
+    s.add_argument("--rubric-version", default="v1.0"); s.add_argument("--created-at"); s.add_argument("--notes"); s.add_argument("--rationale")
     s.add_argument("--out"); s.add_argument("--allow-missing", action="store_true"); s.add_argument("--stdout-only", action="store_true"); s.set_defaults(fn=cmd_score)
     a = sub.add_parser("actual"); a.add_argument("--data", required=True); a.add_argument("--baseline", required=True)
     a.add_argument("--out"); a.add_argument("--stdout-only", action="store_true"); a.set_defaults(fn=cmd_actual)
