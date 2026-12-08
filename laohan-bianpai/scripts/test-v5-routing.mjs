@@ -2,13 +2,21 @@
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
 
 const bianpai = resolve(dirname(new URL(import.meta.url).pathname), 'bianpai.mjs');
+// 现行合法入口：显式 LAOHAN_VIDEO_PROJECT，或 cwd 就是视频项目根（从 laohanvideo 根目录运行）；缺项目根时给准确退出原因
 const videoProject = resolve(process.env.LAOHAN_VIDEO_PROJECT || process.cwd());
 const realMediaWorkflow = join(videoProject, 'scripts/real-media-workflow.mjs');
+const requiredVideoFiles = ['scripts/real-media-workflow.mjs', 'scripts/fixtures/topic-research.mjs', 'scripts/fixtures/creation-handoff.mjs'];
+const missingVideoFiles = requiredVideoFiles.filter((relative) => !existsSync(join(videoProject, relative)));
+if (missingVideoFiles.length) {
+  console.error(`本测试需要真实视频项目根（材料门 verify 与现行选题合成夹具）：${videoProject} 缺 ${missingVideoFiles.join('、')}；请设置 LAOHAN_VIDEO_PROJECT 或从视频项目根目录运行`);
+  process.exit(2);
+}
 const testRoot = mkdtempSync(join(tmpdir(), 'laohan-bianpai-v51-'));
 const episode = join(testRoot, 'episodes/imported');
 const write = (path, value) => { mkdirSync(dirname(path), {recursive: true}); writeFileSync(path, value); };
@@ -80,15 +88,19 @@ const promptManifest = () => ({
   prompts: promptEntries.map(([id, promptFile, window_rule]) => ({id, file: promptFile, window_rule}))
 });
 
-try {
-  write(join(testRoot, 'scripts/check-episode-contract.sh'), `#!/usr/bin/env bash
+const {writeResearchFixture, refreshSelectionReviews} = await import(pathToFileURL(join(videoProject, 'scripts/fixtures/topic-research.mjs')).href);
+const {refreshMaterialReview} = await import(pathToFileURL(join(videoProject, 'scripts/fixtures/creation-handoff.mjs')).href);
+const checkerStub = (workflow) => `#!/usr/bin/env bash
 if [ "$2" = "accepted-final" ]; then exit 1; fi
 if [ "$2" = "materials" ]; then
-  node "${realMediaWorkflow}" verify --episode "$1"
+  node "${workflow}" verify --episode "$1"
   exit $?
 fi
 echo "PASS $2"
-`);
+`;
+const section = (name) => console.log(`SECTION PASS ${name}`);
+try {
+  write(join(testRoot, 'scripts/check-episode-contract.sh'), checkerStub(realMediaWorkflow));
   write(join(testRoot, 'scripts/check-workflow-runtime.mjs'), 'console.log("PASS runtime");\n');
   write(join(testRoot, 'scripts/verify-vendor-preflight.mjs'), 'console.log("PASS vendor preflight");\n');
   write(join(testRoot, 'scripts/check-production-dependencies.mjs'), 'console.log("{}");\n');
@@ -100,74 +112,123 @@ echo "PASS $2"
   const promptManifestPath = join(testRoot, 'docs/固定提示词/manifest.json');
   json(promptManifestPath, promptManifest());
 
+  // ①选题：现行 schema 4 五步法合同复用视频项目共享合成夹具 scripts/fixtures/topic-research.mjs；历史 schema 3 沿用原样本
   const contentGateEpisode = join(testRoot, 'episodes/standard-content-gates');
   const contentGateNow = new Date().toISOString();
   json(join(contentGateEpisode, 'episode-config.json'), {schema_version: 1, workflow_mode: 'AUTONOMOUS_RUN', renderer_mode: 'CODEX_DIRECT'});
-  json(join(contentGateEpisode, '00-编排/executor-lock.json'), {selected_executors: [{node: '1', id: 'laohan-xuanti', version: '3.1.0'}, {node: '2', id: 'laohan-chuangzuo', version: '3.1.0'}]});
+  const executorLockPath = join(contentGateEpisode, '00-编排/executor-lock.json');
+  const contentExecutors = (chuangzuoVersion) => json(executorLockPath, {selected_executors: [{node: '1', id: 'laohan-xuanti', version: '3.1.0'}, {node: '2', id: 'laohan-chuangzuo', version: chuangzuoVersion}]});
+  contentExecutors('3.1.0');
   write(join(contentGateEpisode, '00-编排/vendor-preflight.json'), '{}\n');
-  const accounts = Array.from({length: 9}, (_, index) => ({name: `creator-${index + 1}`, sec_uid: `sec-${index + 1}`, pool_status: 'ACTIVE', status: 'OK', result_count: 1}));
-  const creatorSignals = accounts.map((item, index) => ({id: `creator-signal-${index + 1}`, title: `post-${index + 1}`, creator_name: item.name, creator_sec_uid: item.sec_uid, digg_count: 100, recent_digg_median: 100, performance_ratio: 1, anomaly_status: 'NORMAL'}));
-  const source = (source_id, status, results, extra = {}) => ({source_id, command_or_url: source_id, attempted_at: contentGateNow, status, result_count: results.length, results, ...extra});
-  json(join(contentGateEpisode, '00-选题-signals.json'), {
-    schema_version: 3,
-    episode: 'standard-content-gates',
-    discovery_mode: 'AUTONOMOUS_SCAN',
-    sources: [
-      source('hackernews', 'OK', [{id: 'hot-1', title: 'AI launch'}]),
-      source('tracked-douyin-creators', 'OK', creatorSignals, {coverage: {expected: 9, attempted: 9, completed: 9, failed: 0, accounts}}),
-      source('self-channel', 'OK', [{id: 'self-signal-1', title: '往期爆款', digg_count: 500, recent_digg_median: 100, performance_ratio: 5, anomaly_status: 'ANOMALY'}]),
-      source('personal-expression-pool', 'EMPTY', [])
-    ]
-  });
-  const fpPass = {status: 'PASSED', checks: {celebrity_event: false, controversy: false, off_niche: false, pure_news: false}, rationale: '普通创作者真实异常，非蹭名人/争议/新闻'};
-  const paPass = {title_direction: '完成工作流的人反而少装工具', cover_concept: '空工具架vs一个闭环', worth_collecting: true, evergreen_half_year: true, title_clickable: true, rationale: '方法论清单类，值得收藏'};
-  const baseCandidates = {
-    schema_version: 4,
-    episode: 'standard-content-gates',
-    candidates: [
-      {id: 'C01', title: '完成AI工作流的人反而少装工具', audience: 'AI小白', thesis: '工具数量不等于完成能力', signal_ids: ['creator-signal-1', 'hot-1'], public_interest_evidence_ids: ['creator-signal-1', 'hot-1'], candidate_origin: {primary_lane: 'BENCHMARK_CREATOR', priority_rank: 1, origin_signal_ids: ['creator-signal-1'], corroborating_lanes: ['BROAD_HOTSPOT']}, tension: {type: 'COUNTERINTUITIVE', common_assumption: '工具越多越强', jeffrey_position: '完成闭环更重要', conflict_statement: '收藏越来越多，完成越来越少'}, creator_fit: {why_jeffrey: '亲自搭过工作流', distinctive_judgment: '闭环比工具数量重要'}, false_positive_filter: fpPass, topic_kind: 'ONE_OFF', packaging_assessment: paPass, disposition: 'REJECTED'},
-      {id: 'C02', title: '热点不是选题', audience: 'AI用户', thesis: '没有个人增量的热点不值得拍', signal_ids: ['hot-1'], public_interest_evidence_ids: ['hot-1'], candidate_origin: {primary_lane: 'BROAD_HOTSPOT', priority_rank: 3, origin_signal_ids: ['hot-1'], corroborating_lanes: []}, tension: {type: 'MISCONCEPTION', common_assumption: '热点都应该跟', jeffrey_position: '没有增量就不拍', conflict_statement: '热度很高但没有可负责的新判断'}, creator_fit: {why_jeffrey: '长期观察AI内容', distinctive_judgment: '表达欲是最终门槛'}, false_positive_filter: fpPass, topic_kind: 'ONE_OFF', packaging_assessment: paPass, disposition: 'REJECTED'}
-    ]
+  const candidatesPath = join(contentGateEpisode, '00-选题-candidates.json');
+  const topicPath = join(contentGateEpisode, '00-选题.json');
+  const vetoPath = join(contentGateEpisode, '00-选题-Jeffrey否决.json');
+  const healthPath = join(contentGateEpisode, '00-选题-source-health.json');
+  const interviewPath = join(contentGateEpisode, '02-创作工作稿/反向采访.json');
+  const topicNext = () => {
+    const result = runEpisode(contentGateEpisode, 'next');
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    return result.stdout;
   };
-  json(join(contentGateEpisode, '00-选题-candidates.json'), baseCandidates);
-  const malformedCandidates = structuredClone(baseCandidates);
-  delete malformedCandidates.candidates[0].false_positive_filter;
-  json(join(contentGateEpisode, '00-选题-candidates.json'), malformedCandidates);
-  const malformedInitial = runEpisode(contentGateEpisode, 'next');
-  assert.equal(malformedInitial.status, 0, malformedInitial.stderr || malformedInitial.stdout);
-  assert.match(malformedInitial.stdout, /TOPIC_CONTRACT_BLOCKED/);
-  assert.doesNotMatch(malformedInitial.stdout, /②写稿/);
+  const topicStatus = () => {
+    const result = runEpisode(contentGateEpisode, 'status');
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    return result.stdout;
+  };
+  // 候选文件任何改写后同步 source-health 的结果 SHA，让负例落在目标业务门而不是无关的 SHA 绑定门
+  const rebindCandidates = () => {
+    const health = JSON.parse(readFileSync(healthPath, 'utf8'));
+    for (const row of health.sources) if (row.result_file === '00-选题-candidates.json') row.result_sha256 = sha(candidatesPath);
+    json(healthPath, health);
+  };
+  // 共享夹具的正式定题不含“不做理由”；补齐后才是编排器认可的完整 schema 4 最终选题
+  const writeFormalTopic = (fixture) => {
+    fixture.topic.not_do_reason = '夹具只解释判断顺序，不做工具清单';
+    json(topicPath, fixture.topic);
+  };
+  const staysInTopic = (output) => {
+    assert.match(output, /prompt_id: 01-topic-creation/);
+    assert.doesNotMatch(output, /prompt_id: 02-content-review/);
+  };
+  const routesToWriting = (output) => {
+    assert.match(output, /^# 下一步：②写稿/m);
+    assert.match(output, /^AUTO_CONTINUE_REQUIRED$/m);
+    assert.match(output, /prompt_id: 02-content-review/);
+    assert.doesNotMatch(output, /BLOCKED|WAITING_FOR_JEFFREY|TOPIC_RESCAN/);
+  };
 
-  json(join(contentGateEpisode, '00-选题-candidates.json'), baseCandidates);
-  const noTopicYet = runEpisode(contentGateEpisode, 'next');
-  assert.equal(noTopicYet.status, 0, noTopicYet.stderr || noTopicYet.stdout);
-  assert.match(noTopicYet.stdout, /①必须同时有非空 00-选题\.md 与 00-选题\.json|①选题/);
+  // 未研究：无候选无选题，①未完成并回到 01 任务
+  const noResearch = topicNext();
+  assert.match(noResearch, /^# 下一步：①选题决策/m);
+  staysInTopic(noResearch);
+  assert.match(topicStatus(), /- \[ \] ①选题决策 .*①必须同时有非空 00-选题\.md 与 00-选题\.json/);
 
-  const vetoedCandidatesSha = sha(join(contentGateEpisode, '00-选题-candidates.json'));
-  json(join(contentGateEpisode, '00-选题-Jeffrey否决.json'), {schema_version: 1, vetoed_by: 'Jeffrey', vetoed_at: contentGateNow, candidates_sha256: vetoedCandidatesSha, selected_candidate_id: 'C01', veto_reason: '角度不够锋利'});
-  const rescanRequired = runEpisode(contentGateEpisode, 'next');
-  assert.equal(rescanRequired.status, 0, rescanRequired.stderr || rescanRequired.stdout);
-  assert.match(rescanRequired.stdout, /TOPIC_RESCAN_REQUIRED/);
-  assert.doesNotMatch(rescanRequired.stdout, /AUTO_CONTINUE_REQUIRED|②写稿/);
-  rmSync(join(contentGateEpisode, '00-选题-Jeffrey否决.json'));
+  // 合法短名单但没有最终题：真实业务原因是等待唯一定题（阻断文本里的②不算进入②）
+  writeResearchFixture(contentGateEpisode, testRoot);
+  const noFinalTopic = topicNext();
+  assert.match(noFinalTopic, /^# 当前阶段：TOPIC_CONTRACT_BLOCKED/m);
+  assert.match(noFinalTopic, /TOPIC_CONTRACT_BLOCKED：AWAITING_TOPIC_SELECTION topic contract: 短名单审查不是正式①完成；必须有唯一AUTO_SELECTED及最终选题/);
+  staysInTopic(noFinalTopic);
+  assert.doesNotMatch(noFinalTopic, /AUTO_CONTINUE_REQUIRED|TOPIC_RESCAN_REQUIRED/);
+  assert.match(topicStatus(), /- \[ \] ①选题决策 .*AWAITING_TOPIC_SELECTION topic contract: 短名单审查不是正式①完成/);
 
-  const rescannedCandidates = structuredClone(baseCandidates);
-  rescannedCandidates.screening_summary = {rejection_history: [{candidates_sha256: vetoedCandidatesSha, vetoed_at: contentGateNow, veto_reason: '角度不够锋利'}]};
-  rescannedCandidates.candidates[0].title = '重扫后更具体的工作流冲突';
-  rescannedCandidates.candidates[0].disposition = 'AUTO_SELECTED';
-  json(join(contentGateEpisode, '00-选题-candidates.json'), rescannedCandidates);
-  json(join(contentGateEpisode, '00-选题.json'), {schema_version: 4, selected_candidate_id: 'C01', audience: 'AI小白', thesis: '工具数量不等于完成能力', auto_selection_rationale: '唯一通过五步法全链的候选，异常倍数与收藏价值最高', evidence: [{id: 'primary-1', source: '官方文档'}], experiment: {hypothesis_id: 'H01', intervention: '冲突性判断开题', expected_metric: '提升完播', metric_keys: ['plays'], observation_window: 'T+1'}, not_do_reason: '不做工具清单'});
-  write(join(contentGateEpisode, '00-选题.md'), '# 完成AI工作流的人反而少装工具\n');
-  const autoSelected = runEpisode(contentGateEpisode, 'next');
-  assert.equal(autoSelected.status, 0, autoSelected.stderr || autoSelected.stdout);
-  assert.match(autoSelected.stdout, /②|AUTO_CONTINUE_REQUIRED|口播稿/);
-  assert.doesNotMatch(autoSelected.stdout, /WAITING_FOR_JEFFREY|TOPIC_RESCAN/);
+  // 真正的合同违约：候选缺假阳性过滤，必须因该原因被挡在①
+  const malformedFixture = writeResearchFixture(contentGateEpisode, testRoot);
+  delete malformedFixture.candidates.candidates[0].false_positive_filter;
+  json(candidatesPath, malformedFixture.candidates);
+  rebindCandidates();
+  const malformedInitial = topicNext();
+  assert.match(malformedInitial, /^# 当前阶段：TOPIC_CONTRACT_BLOCKED/m);
+  assert.match(malformedInitial, /TOPIC_CONTRACT_BLOCKED：BLOCKED topic contract: 每个候选必须完成假阳性过滤：名人\/大事件、争议、定位无关、纯新闻四项逐项布尔判定加理由/);
+  staysInTopic(malformedInitial);
+  assert.doesNotMatch(malformedInitial, /AUTO_CONTINUE_REQUIRED|AWAITING_TOPIC_SELECTION|TOPIC_RESCAN_REQUIRED/);
+
+  // AI 明确定题：唯一 AUTO_SELECTED + 最终选题，①完成并路由②写稿
+  writeFormalTopic(writeResearchFixture(contentGateEpisode, testRoot, true));
+  routesToWriting(topicNext());
+  const selectedStatus = topicStatus();
+  assert.match(selectedStatus, /- \[x\] ①选题决策 .*五步法选题已绑定数据层信号、假阳性过滤、单期\/系列判定、冲突角度、收藏价值与AI自主定题理由/);
+  assert.match(selectedStatus, /当前唯一下一步：②写稿/);
+
+  // Jeffrey 否决当前定题：保留否决记录回①重扫，是计划内迭代而非合同违约
+  const veto = {schema_version: 1, vetoed_by: 'Jeffrey', vetoed_at: contentGateNow, candidates_sha256: sha(candidatesPath), selected_candidate_id: 'C1', selected_candidate_title: '候选一', veto_reason: '角度不够锋利'};
+  json(vetoPath, veto);
+  const rescanRequired = topicNext();
+  assert.match(rescanRequired, /^# 当前阶段：TOPIC_RESCAN_REQUIRED/m);
+  assert.match(rescanRequired, /TOPIC_RESCAN_REQUIRED topic contract: Jeffrey已否决当前选题；保留否决记录并按原因重扫，不得进入②/);
+  assert.match(rescanRequired, /^planned_iteration: true/m);
+  staysInTopic(rescanRequired);
+  assert.doesNotMatch(rescanRequired, /AUTO_CONTINUE_REQUIRED|TOPIC_CONTRACT_BLOCKED/);
+
+  // 重扫保留否决历史却再次自动选中已否决的同题：必须继续重扫
+  const rescanFixture = writeResearchFixture(contentGateEpisode, testRoot, true);
+  rescanFixture.candidates.screening_summary.rejection_history = [{candidates_sha256: veto.candidates_sha256, vetoed_at: veto.vetoed_at, veto_reason: veto.veto_reason, selected_candidate_id: veto.selected_candidate_id}];
+  json(candidatesPath, rescanFixture.candidates);
+  writeFormalTopic(rescanFixture);
+  rebindCandidates();
+  const vetoedTitleReselected = topicNext();
+  assert.match(vetoedTitleReselected, /^# 当前阶段：TOPIC_RESCAN_REQUIRED/m);
+  assert.match(vetoedTitleReselected, /TOPIC_RESCAN_REQUIRED topic contract: 不得重复自动选中Jeffrey已否决的同题/);
+  staysInTopic(vetoedTitleReselected);
+  assert.doesNotMatch(vetoedTitleReselected, /AUTO_CONTINUE_REQUIRED|TOPIC_CONTRACT_BLOCKED/);
+
+  // 重扫换角度并保留否决源记录与历史：重新定题后回到②写稿
+  const reselected = rescanFixture.candidates.candidates[0];
+  reselected.title = '重扫后：先验收再采纳';
+  refreshMaterialReview(testRoot, reselected);
+  Object.assign(rescanFixture.topic, {title: reselected.title, creation_handoff: structuredClone(reselected.creation_handoff), material_review: structuredClone(reselected.material_review)});
+  refreshSelectionReviews(rescanFixture, testRoot, contentGateEpisode);
+  json(candidatesPath, rescanFixture.candidates);
+  writeFormalTopic(rescanFixture);
+  rebindCandidates();
+  routesToWriting(topicNext());
 
   // 历史合同回归：候选与选题整体降级回schema 3+Jeffrey筛选，验证旧episode合同仍然生效
-  const schema4Topic = JSON.parse(readFileSync(join(contentGateEpisode, '00-选题.json'), 'utf8'));
+  rmSync(vetoPath);
+  const schema4Topic = JSON.parse(readFileSync(topicPath, 'utf8'));
   const schema3Topic = {schema_version: 3, selected_candidate_id: schema4Topic.selected_candidate_id, audience: schema4Topic.audience, thesis: schema4Topic.thesis, evidence: schema4Topic.evidence, experiment: schema4Topic.experiment, not_do_reason: schema4Topic.not_do_reason};
-  json(join(contentGateEpisode, '00-选题.json'), schema3Topic);
-  const legacyCandidates = structuredClone(baseCandidates);
+  json(topicPath, schema3Topic);
+  const legacyCandidates = structuredClone(rescanFixture.candidates);
   legacyCandidates.schema_version = 3;
   for (const item of legacyCandidates.candidates) {
     delete item.false_positive_filter;
@@ -175,31 +236,34 @@ echo "PASS $2"
     delete item.packaging_assessment;
   }
   legacyCandidates.candidates[0].disposition = 'SELECTED';
-  json(join(contentGateEpisode, '00-选题-candidates.json'), legacyCandidates);
-  json(join(contentGateEpisode, '00-选题-Jeffrey筛选.json'), {schema_version: 1, status: 'ACCEPTED', authorized_by: 'Jeffrey', accepted_at: contentGateNow, candidates_sha256: sha(join(contentGateEpisode, '00-选题-candidates.json')), selected_candidate_id: 'C01', first_reaction: '想反驳收藏工具的人', challenge_or_addition: '真正问题是没有闭环', firsthand_detail: '我亲自收敛过多个AI工具', would_say_without_heat: true});
-  const legacyInterview = {schema_version: 1, status: 'COMPLETED', selected_candidate_id: 'C01', topic_sha256: sha(join(contentGateEpisode, '00-选题.json')), coverage: ['TRUE_SCENE', 'EMOTION_TURN', 'DISTINCTIVE_JUDGMENT', 'VIEWER_ACTION'], exchanges: Array.from({length: 6}, (_, index) => ({question: `问题${index + 1}`, answer: `回答${index + 1}`, follow_up_basis: `基于回答${index + 1}`})), completed_at: contentGateNow};
-  json(join(contentGateEpisode, '00-编排/executor-lock.json'), {selected_executors: [{node: '1', id: 'laohan-xuanti', version: '3.1.0'}, {node: '2', id: 'laohan-chuangzuo', version: '3.0.0'}]});
-  json(join(contentGateEpisode, '02-创作工作稿/反向采访.json'), legacyInterview);
-  const legacyContinue = runEpisode(contentGateEpisode, 'next');
-  assert.equal(legacyContinue.status, 0, legacyContinue.stderr || legacyContinue.stdout);
-  assert.match(legacyContinue.stdout, /AUTO_CONTINUE_REQUIRED/);
-  assert.doesNotMatch(legacyContinue.stdout, /WAITING_FOR_JEFFREY_INTERVIEW/);
+  json(candidatesPath, legacyCandidates);
+  json(join(contentGateEpisode, '00-选题-Jeffrey筛选.json'), {schema_version: 1, status: 'ACCEPTED', authorized_by: 'Jeffrey', accepted_at: contentGateNow, candidates_sha256: sha(candidatesPath), selected_candidate_id: 'C1', first_reaction: '想反驳收藏工具的人', challenge_or_addition: '真正问题是没有闭环', firsthand_detail: '我亲自收敛过多个AI工具', would_say_without_heat: true});
+  contentExecutors('3.0.0');
+  const legacyInterview = {schema_version: 1, status: 'COMPLETED', selected_candidate_id: 'C1', topic_sha256: sha(topicPath), coverage: ['TRUE_SCENE', 'EMOTION_TURN', 'DISTINCTIVE_JUDGMENT', 'VIEWER_ACTION'], exchanges: Array.from({length: 6}, (_, index) => ({question: `问题${index + 1}`, answer: `回答${index + 1}`, follow_up_basis: `基于回答${index + 1}`})), completed_at: contentGateNow};
+  json(interviewPath, legacyInterview);
+  const legacyContinue = topicNext();
+  assert.match(legacyContinue, /^# 下一步：②写稿/m);
+  assert.match(legacyContinue, /^AUTO_CONTINUE_REQUIRED$/m);
+  assert.match(legacyContinue, /prompt_id: 02-content-review/);
+  assert.doesNotMatch(legacyContinue, /WAITING_FOR_JEFFREY_INTERVIEW|BLOCKED/);
 
-  json(join(contentGateEpisode, '00-编排/executor-lock.json'), {selected_executors: [{node: '1', id: 'laohan-xuanti', version: '3.1.0'}, {node: '2', id: 'laohan-chuangzuo', version: '3.1.0'}]});
-  json(join(contentGateEpisode, '02-创作工作稿/反向采访.json'), {schema_version: 1, status: 'IN_PROGRESS', selected_candidate_id: 'C01', topic_sha256: sha(join(contentGateEpisode, '00-选题.json')), coverage: ['TRUE_SCENE'], exchanges: [{question: '第一次遇到是什么时候？', answer: '收藏很多工具却没完成工作。', follow_up_basis: '继续追问情绪转折'}]});
-  const interviewWaiting = runEpisode(contentGateEpisode, 'next');
-  assert.equal(interviewWaiting.status, 0, interviewWaiting.stderr || interviewWaiting.stdout);
-  assert.match(interviewWaiting.stdout, /WAITING_FOR_JEFFREY_INTERVIEW/);
-  assert.doesNotMatch(interviewWaiting.stdout, /AUTO_CONTINUE_REQUIRED/);
+  contentExecutors('3.1.0');
+  json(interviewPath, {schema_version: 1, status: 'IN_PROGRESS', selected_candidate_id: 'C1', topic_sha256: sha(topicPath), coverage: ['TRUE_SCENE'], exchanges: [{question: '第一次遇到是什么时候？', answer: '收藏很多工具却没完成工作。', follow_up_basis: '继续追问情绪转折'}]});
+  const interviewWaiting = topicNext();
+  assert.match(interviewWaiting, /^# 当前阶段：WAITING_FOR_JEFFREY_INTERVIEW/m);
+  assert.match(interviewWaiting, /WAITING_FOR_JEFFREY_INTERVIEW：反向采访已开始，但真实场景、情绪转折、独特判断和观众行动尚未全部形成可追溯材料/);
+  assert.match(interviewWaiting, /prompt_id: 02-content-review/);
+  assert.doesNotMatch(interviewWaiting, /AUTO_CONTINUE_REQUIRED/);
 
-  const completeInterview = {schema_version: 1, status: 'COMPLETED', selected_candidate_id: 'C01', topic_sha256: sha(join(contentGateEpisode, '00-选题.json')), coverage: ['TRUE_SCENE', 'EMOTION_TURN', 'DISTINCTIVE_JUDGMENT', 'VIEWER_ACTION'], exchanges: Array.from({length: 4}, (_, index) => ({question: `问题${index + 1}`, answer: `回答${index + 1}`, follow_up_basis: `基于回答${index + 1}`})), completion_evidence: {TRUE_SCENE: {exchange_indexes: [1], summary: '具体场景'}, EMOTION_TURN: {exchange_indexes: [2], summary: '情绪转折'}, DISTINCTIVE_JUDGMENT: {exchange_indexes: [3], summary: '独特判断'}, VIEWER_ACTION: {exchange_indexes: [4], summary: '观众行动'}}, remaining_gaps: [], completion_reason: '四类材料完整', completed_at: contentGateNow};
-  json(join(contentGateEpisode, '02-创作工作稿/反向采访.json'), completeInterview);
+  const completeInterview = {schema_version: 1, status: 'COMPLETED', selected_candidate_id: 'C1', topic_sha256: sha(topicPath), coverage: ['TRUE_SCENE', 'EMOTION_TURN', 'DISTINCTIVE_JUDGMENT', 'VIEWER_ACTION'], exchanges: Array.from({length: 4}, (_, index) => ({question: `问题${index + 1}`, answer: `回答${index + 1}`, follow_up_basis: `基于回答${index + 1}`})), completion_evidence: {TRUE_SCENE: {exchange_indexes: [1], summary: '具体场景'}, EMOTION_TURN: {exchange_indexes: [2], summary: '情绪转折'}, DISTINCTIVE_JUDGMENT: {exchange_indexes: [3], summary: '独特判断'}, VIEWER_ACTION: {exchange_indexes: [4], summary: '观众行动'}}, remaining_gaps: [], completion_reason: '四类材料完整', completed_at: contentGateNow};
+  json(interviewPath, completeInterview);
   write(join(contentGateEpisode, '02-创作工作稿/大纲.md'), '# 大纲\n');
-  const outlineWaiting = runEpisode(contentGateEpisode, 'next');
-  assert.equal(outlineWaiting.status, 0, outlineWaiting.stderr || outlineWaiting.stdout);
-  assert.match(outlineWaiting.stdout, /WAITING_FOR_JEFFREY_OUTLINE_APPROVAL/);
-  assert.doesNotMatch(outlineWaiting.stdout, /AUTO_CONTINUE_REQUIRED/);
-
+  const outlineWaiting = topicNext();
+  assert.match(outlineWaiting, /^# 当前阶段：WAITING_FOR_JEFFREY_OUTLINE_APPROVAL/m);
+  assert.match(outlineWaiting, /WAITING_FOR_JEFFREY_OUTLINE_APPROVAL：采访已形成大纲，等待Jeffrey确认后才能写全文和设计钩子/);
+  assert.match(outlineWaiting, /prompt_id: 02-content-review/);
+  assert.doesNotMatch(outlineWaiting, /AUTO_CONTINUE_REQUIRED/);
+  section('topic: schema4 no-research / no-final-topic / malformed / selected / veto / rescan + schema3 three waits');
   write(join(episode, '01-口播稿.md'), '# 最终稿\n');
   write(join(episode, '06-拍摄素材/raw.mp4'), 'raw');
   const now = new Date().toISOString();
@@ -323,6 +387,22 @@ echo "PASS $2"
   json(join(episode, '10-素材/real-media-status.json'), mediaStatus(sourceManifestPath, 'COMPLETED', 'COMPLETED'));
   const outputAfterMaterials = run('next').stdout;
   assert.match(outputAfterMaterials, /prompt_id: 09-candidate/);
+  // 缺项目根对照：同一素材完成态下把材料门指向没有 real-media-workflow.mjs 的根，真实 verify 无法执行，不得路由 09-candidate
+  write(join(testRoot, 'scripts/check-episode-contract.sh'), checkerStub(join(testRoot, 'scripts/real-media-workflow.mjs')));
+  chmodSync(join(testRoot, 'scripts/check-episode-contract.sh'), 0o755);
+  const materialsGateWithoutProject = run('next');
+  assert.equal(materialsGateWithoutProject.status, 0, materialsGateWithoutProject.stderr || materialsGateWithoutProject.stdout);
+  assert.match(materialsGateWithoutProject.stdout, /prompt_id: 07-network/);
+  assert.doesNotMatch(materialsGateWithoutProject.stdout, /prompt_id: 09-candidate/);
+  const materialsGateWithoutProjectStatus = run('status');
+  assert.equal(materialsGateWithoutProjectStatus.status, 0, materialsGateWithoutProjectStatus.stderr || materialsGateWithoutProjectStatus.stdout);
+  assert.match(materialsGateWithoutProject.stdout + materialsGateWithoutProjectStatus.stdout, /Cannot find module '[^']*\/scripts\/real-media-workflow\.mjs'/);
+  write(join(testRoot, 'scripts/check-episode-contract.sh'), checkerStub(realMediaWorkflow));
+  chmodSync(join(testRoot, 'scripts/check-episode-contract.sh'), 0o755);
+  const materialsGateRestored = run('next');
+  assert.equal(materialsGateRestored.status, 0, materialsGateRestored.stderr || materialsGateRestored.stdout);
+  assert.match(materialsGateRestored.stdout, /prompt_id: 09-candidate/);
+  section('materials: 09-candidate only after the real video project verify passes');
   json(join(episode, '10-素材/real-media-status.json'), mediaStatus(sourceManifestPath, 'COMPLETED', 'COMPLETED', {emptyTasks: true}));
   const emptyCompletedTasks = run('next');
   assert.match(emptyCompletedTasks.stdout, /prompt_id: 07-network/);
@@ -469,7 +549,8 @@ echo "PASS $2"
   const publishedStatus = run('status');
   if (publishedStatus.status !== 0 || !publishedStatus.stdout.includes('- [x] ⑫') || !publishedStatus.stdout.includes('四平台自动发布归一化回执均已绑定当前final与本期授权')) throw new Error(publishedStatus.stderr || publishedStatus.stdout || '四平台真实PUBLISHED回执齐全后⑫必须完成');
 
-  console.log('PASS laohan-bianpai topic rescan + three Jeffrey waits + frozen 3.0 + manual review + FULL_PIPELINE_TO_PUBLISH routing');
+  section('review: frozen 3.0 + manual review + FULL_PIPELINE_TO_PUBLISH routing');
+  console.log('PASS laohan-bianpai schema4 topic selection/veto/rescan + schema3 Jeffrey waits + frozen 3.0 + manual review + FULL_PIPELINE_TO_PUBLISH routing');
 } finally {
   rmSync(testRoot, {recursive: true, force: true});
 }
