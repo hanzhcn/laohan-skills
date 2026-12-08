@@ -21,7 +21,7 @@
 - 找哪里：有 Homebrew 时是 `$(brew --prefix)/share/whisper.cpp` 和公式真实路径下的 `share/whisper.cpp`；不依赖 Homebrew 时看 whisper-cli 真实位置旁边的 `share/whisper.cpp`；再加上用户指明的其它已安装目录。字面路径只是示例，逐个 `ls`，都没有就报告缺模型和已查过的目录，停。
 
 ```bash
-command -v brew >/dev/null && brew --prefix     # 有 Homebrew 才跑
+command -v brew >/dev/null && ls "$(brew --prefix)/share/whisper.cpp"
 realpath "$(command -v whisper-cli)"            # 命令真实位置
 ls "$(dirname "$(dirname "$(realpath "$(command -v whisper-cli)")")")/share/whisper.cpp"
 ```
