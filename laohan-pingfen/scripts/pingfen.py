@@ -62,6 +62,43 @@ def now_iso():
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def dim_score_error(k, v):
+    """单维分值是否有效：有限数字且在 0-5。合格返回 None，否则返回原因；bool、字符串、null、NaN/Infinity、越界都不合格。"""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return f"dim {k} score must be a number, got {type(v).__name__}: {v!r}"
+    if isinstance(v, float) and not math.isfinite(v):
+        return f"dim {k} score must be finite, got {v!r}"
+    if not (0 <= v <= 5):
+        return f"dim {k} score {v} out of [0,5]"
+    return None
+
+
+def dimension_score_error(dims):
+    """十维有效值校验（score / calibrate / backtest 共用）：十个维度都在，每维分值有效。
+    合格返回 None，否则返回第一条原因。缺维或键在值坏的历史记录都不合格，但仍可由 report 读取。"""
+    if not isinstance(dims, dict):
+        return f"dimension_scores must be a JSON object {{dimension: score}}, got {type(dims).__name__}"
+    unknown = sorted(set(dims) - set(DIMENSIONS))
+    if unknown:
+        return f"unknown dimensions: {unknown}; valid={sorted(DIMENSIONS)}"
+    missing = sorted(set(DIMENSIONS) - set(dims))
+    if missing:
+        return f"missing dimensions: {missing}"
+    for k in DIMENSIONS:
+        bad = dim_score_error(k, dims[k])
+        if bad:
+            return bad
+    return None
+
+
+def compose_total(dims):
+    """当前 score 的合成合同：各维 分值/5 × 权重 求和后 ×100，保留一位小数。调用前维度须已过 dimension_score_error。"""
+    total_w = sum(DIMENSIONS.values())
+    if abs(total_w - 1.0) > 1e-6:
+        die(f"rubric weights sum {total_w} != 1.0")
+    return round(sum(dims[k] / 5 * w for k, w in DIMENSIONS.items()) * 100, 1)
+
+
 def score_to_grade(total):
     for th, g in SCORE_GRADE:
         if total >= th:
@@ -147,8 +184,10 @@ def cmd_score(args):
     if unknown:
         die(f"unknown dimensions: {sorted(unknown)}; valid={sorted(DIMENSIONS)}")
     missing = set(DIMENSIONS) - set(dims)
+    if not dims:
+        die("no dimensions scored: an informal preview needs at least one dimension; nothing is written")
     if missing and not args.allow_missing:
-        die(f"missing dimensions: {sorted(missing)} (use --allow-missing to record partial)")
+        die(f"missing dimensions: {sorted(missing)} (use --allow-missing for an informal preview; nothing is written)")
     total_w = sum(DIMENSIONS.values())
     if abs(total_w - 1.0) > 1e-6:
         die(f"rubric weights sum {total_w} != 1.0")
@@ -165,12 +204,29 @@ def cmd_score(args):
                 die(f"rationale {k} must be a non-empty string")
         lacking = [k for k in dims if k not in rationale]
         if lacking and not args.allow_missing:
-            die(f"missing rationale for dimensions: {lacking} (use --allow-missing to record partial)")
+            die(f"missing rationale for dimensions: {lacking} (use --allow-missing to score without them)")
     for k, v in dims.items():
-        valid_number(v, f"dim {k} score")
-        if not (0 <= v <= 5):
-            die(f"dim {k} score {v} out of [0,5]")
-    total = round(sum(dims.get(k, 0) / 5 * w for k, w in DIMENSIONS.items()) * 100, 1)
+        bad = dim_score_error(k, v)
+        if bad:
+            die(bad)
+    if missing:
+        # 部分评分只给非正式预览：缺维不按 0 合成，不出总分与档位，不写 predictions，同 episode 补全十维后可出正式预测。
+        print(json.dumps({
+            "episode": args.episode,
+            "rubric_version": args.rubric_version,
+            "created_at": args.created_at or now_iso(),
+            "mode": "PREDICT_PREVIEW",
+            "formal": False,
+            "dimension_scores": dims,
+            "dimension_rationale": rationale,
+            "weights": {k: w for k, w in DIMENSIONS.items() if k in dims},
+            "missing_dimensions": sorted(missing),
+            "total": None, "grade": None, "immutable": False,
+            "notes": args.notes or "",
+            "notice": f"非正式预览：缺 {len(missing)} 个维度（{'、'.join(sorted(missing))}），未出总分与档位，未写 predictions；补全十维后重跑 score",
+        }, ensure_ascii=False, indent=1))
+        return
+    total = compose_total(dims)
     report = {
         "episode": args.episode,
         "rubric_version": args.rubric_version,
@@ -300,8 +356,11 @@ def cmd_report(args):
         die(f"not a PREDICT file: {args.prediction}")
     dim_scores = pred.get("dimension_scores") or {}
     rationale = pred.get("dimension_rationale") or {}
+    missing_dims = [k for k in DIMENSIONS if k not in dim_scores]
     lines = [f"# {pred['episode']} 爆款预评分（laohan-pingfen {pred.get('rubric_version','?')}）", "",
              f"**总分 {pred['total']}/100 · 档位 {pred['grade']}** · 评分时间 {pred.get('created_at','?')}（预测不可改）", ""]
+    if missing_dims:
+        lines += [f"**⚠ 部分评分（非正式）**：缺 {len(missing_dims)} 个维度（{'、'.join(missing_dims)}），上面的总分与档位是缺维计 0 合成的旧记录，不作为正式等级，不纳入校准；同 episode 可补全十维后另出正式预测。", ""]
     if pred.get("predicted_plays_anchor"):
         lines += [f"- 播放预期锚：{pred['predicted_plays_anchor']}", ""]
     cell = lambda k: str(rationale.get(k) or "").replace("|", "\\|").replace("\n", " ").strip() or "—（未记录理由）"
@@ -352,52 +411,133 @@ def spearman(xs, ys):
 def cmd_calibrate(args):
     pdir, adir = Path(args.predictions), Path(args.actuals)
     pairs = []
+    skipped_partial = []
+    skipped_invalid = []
     for pf in sorted(pdir.glob("*.json")):
         af = adir / pf.name
         if not af.is_file():
             continue
         pred, act = load_json(pf), load_json(af)
+        dims = pred.get("dimension_scores") if isinstance(pred, dict) else None
+        dims = dims if isinstance(dims, dict) else {}
+        # 只有十维齐全且每维分值有效的预测才与实际分可比；历史部分评分、键在值坏的记录都不进校准与归因。
+        if set(DIMENSIONS) - set(dims):
+            skipped_partial.append(pf.stem)
+            continue
+        bad = dimension_score_error(dims)
+        if bad:
+            skipped_invalid.append({"episode": pf.stem, "reason": bad})
+            continue
         gap = grade_gap(pred["grade"], act["grade"])
         verdict = "CALIBRATED" if gap == 0 else ("OVERESTIMATED" if gap > 0 else "UNDERESTIMATED")
         pairs.append({"episode": pf.stem, "pred_total": pred["total"], "pred_grade": pred["grade"],
                       "actual_grade": act["grade"], "gap": gap, "verdict": verdict,
                       "attribution_required": abs(gap) >= 2})
     if not pairs:
-        die("no prediction+actual pairs found")
+        die(f"no complete-dimension prediction+actual pairs found (skipped partial: {skipped_partial}; skipped invalid: {skipped_invalid})")
     n_cal = sum(1 for p in pairs if p["verdict"] == "CALIBRATED")
     rho = spearman([p["pred_total"] for p in pairs],
                    [math.log(load_json(Path(args.actuals)/f"{p['episode']}.json")["plays"]) for p in pairs])
-    out = {"generated_at": args.created_at or "UNSET", "pairs": pairs,
+    out = {"generated_at": args.created_at or "UNSET", "pairs": pairs, "skipped_partial": skipped_partial,
+           "skipped_invalid": skipped_invalid,
            "calibrated_rate": round(n_cal/len(pairs), 3), "spearman_pred_vs_logplays": rho,
            "attribution_backlog": [p["episode"] for p in pairs if p["attribution_required"]]}
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 
 def cmd_backtest(args):
-    """输入 [{episode, total, log_plays}]，输出区分度。top 判定按档位+容差（并列同档不算退位）。"""
-    rows = load_json(args.data)
+    """正式回测输入 [{episode, log_plays, prediction}]，输出区分度。top 判定按档位+容差（并列同档不算退位）。
+    正式结果只用可追溯的十维有效预测：每行指向一份预测文件，先逐行校验，全部合格后才计行数与首尾极值。
+    每期只计一次：行的 episode 必须与预测文件记录的 episode 一致，同一期或同一文件出现两次即 ERROR。
+    正式判据不取文件里外部给的总分：先按当前 score 合成合同（compose_total）用十维分值验算，文件总分/档位与之一致才沿用，
+    不一致（手改过、旧 rubric 权重）就用十维分值的当前合成值，并在结果 totals 里逐行记录。
+    --exploratory 读旧的三字段汇总 [{episode, total, log_plays}]，只出相关性与首尾，不出正式 pass。"""
+    rows_in = load_json(args.data)
+    if not isinstance(rows_in, list):
+        die(f"backtest data must be a JSON list, got {type(rows_in).__name__}")
+    data_dir = Path(args.data).parent
+    rows = []
+    totals = []
+    seen_episodes, seen_files = set(), {}
+    for idx, r in enumerate(rows_in):
+        # 具名 ERROR 只报位置与类型，不回显输入对象。
+        if not isinstance(r, dict) or not isinstance(r.get("episode"), str) or not r["episode"].strip():
+            die(f"ROW_EPISODE_INVALID: backtest row {idx + 1} must be a JSON object with a non-empty string episode")
+        ep = r["episode"]
+        if not args.exploratory:
+            if ep in seen_episodes:
+                die(f"DUPLICATE_EPISODE: backtest row {ep} appears more than once; each episode counts once")
+            seen_episodes.add(ep)
+        if "log_plays" not in r:
+            die(f"ROW_FIELD_MISSING: backtest row {ep} missing log_plays")
+        log_plays = valid_number(r["log_plays"], f"backtest {ep} log_plays")
+        if args.exploratory:
+            if "total" not in r:
+                die(f"backtest row missing total: {r}")
+            total = valid_number(r["total"], f"backtest {ep} total", lo=0, hi=100)
+        else:
+            if "prediction" not in r:
+                die(f"backtest row {ep} has no prediction: a formal backtest only uses traceable ten-dimension predictions; "
+                    f"point each row at its predictions/<EP>.json, or pass --exploratory for three-field summaries (no formal pass)")
+            raw_path = r["prediction"]
+            if not isinstance(raw_path, str) or not raw_path.strip():
+                die(f"PREDICTION_PATH_INVALID: backtest row {ep} prediction must be a non-empty path string")
+            # 相对路径只按数据文件所在目录解释，不退回当前工作目录：别处的同名文件不会被误用。
+            pf = Path(raw_path)
+            if not pf.is_absolute():
+                pf = data_dir / pf
+            if not pf.is_file():
+                die(f"PREDICTION_FILE_NOT_FOUND: backtest row {ep}: prediction file not found: {pf} (relative paths resolve against the data file's directory)")
+            file_key = str(pf.resolve())
+            if file_key in seen_files:
+                die(f"DUPLICATE_PREDICTION_FILE: backtest row {ep} reuses the prediction file already used by row {seen_files[file_key]}")
+            pred = load_json(pf)
+            bad = None if isinstance(pred, dict) else f"prediction must be a JSON object, got {type(pred).__name__}"
+            if bad is None and pred.get("mode", "PREDICT") != "PREDICT":
+                bad = f"prediction mode is of type {type(pred.get('mode')).__name__}, not a PREDICT record"
+            if bad is None:
+                bad = dimension_score_error(pred.get("dimension_scores"))
+            if bad:
+                die(f"backtest row {ep}: prediction {pf} is not a valid ten-dimension prediction ({bad}); "
+                    f"re-score it with `score` before backtesting")
+            if pred.get("episode") != ep:
+                die(f"PREDICTION_EPISODE_MISMATCH: backtest row {ep} points at a prediction file that records a different episode")
+            seen_files[file_key] = ep
+            # 正式判据 = 十维分值按当前合成合同的值；文件里的总分/档位只在与之一致时沿用，不一致也不采信。
+            total = compose_total(pred["dimension_scores"])
+            stored = pred.get("total")
+            stored = stored if isinstance(stored, (int, float)) and not isinstance(stored, bool) and math.isfinite(stored) else None
+            consistent = stored is not None and abs(stored - total) <= 0.05 and pred.get("grade") == score_to_grade(total)
+            totals.append({"episode": ep, "total": total, "stored_total": stored,
+                           "total_source": "STORED" if consistent else "RECOMPUTED"})
+        rows.append({"episode": ep, "total": total, "log_plays": log_plays})
+    # 行数与预期极值都在逐行校验之后才计算：任何一行不可追溯即整体非 0 退出，不出结果。
     if len(rows) < 4:
         die("backtest needs >=4 rows")
-    for r in rows:
-        for k in ("episode", "total", "log_plays"):
-            if k not in r:
-                die(f"backtest row missing {k}: {r}")
+    episodes = [r["episode"] for r in rows]
+    if args.expect_top not in episodes or args.expect_bottom not in episodes:
+        die("expect-top/expect-bottom episode not in backtest rows")
     rho = spearman([r["total"] for r in rows], [r["log_plays"] for r in rows])
     best = max(rows, key=lambda r: r["total"])
     worst = min(rows, key=lambda r: r["total"])
     expect_top_total = next((r["total"] for r in rows if r["episode"] == args.expect_top), None)
     expect_bot_total = next((r["total"] for r in rows if r["episode"] == args.expect_bottom), None)
-    if expect_top_total is None or expect_bot_total is None:
-        die("expect-top/expect-bottom episode not in backtest rows")
     top_ok = (best["episode"] == args.expect_top
               or (best["total"] - expect_top_total) <= args.tolerance
               and score_to_grade(best["total"]) == score_to_grade(expect_top_total))
     bottom_ok = (worst["episode"] == args.expect_bottom
                  or (expect_bot_total - worst["total"]) <= args.tolerance
                  and score_to_grade(worst["total"]) == score_to_grade(expect_bot_total))
-    print(json.dumps({"spearman": rho, "top": best["episode"], "bottom": worst["episode"],
-                      "pass": rho > 0 and top_ok and bottom_ok, "tolerance": args.tolerance},
-                     ensure_ascii=False))
+    out = {"spearman": rho, "top": best["episode"], "bottom": worst["episode"], "tolerance": args.tolerance}
+    if args.exploratory:
+        out.update({"mode": "EXPLORATORY", "formal": False, "pass": None,
+                    "notice": "探索性：三字段汇总没有十维分值证据，只供与历史统计比较，不构成正式回测通过"})
+    else:
+        out.update({"mode": "BACKTEST", "formal": True, "pass": rho > 0 and top_ok and bottom_ok})
+        if any(t["total_source"] == "RECOMPUTED" for t in totals):
+            out["totals"] = totals
+            out["notice"] = "有预测文件的总分/档位与十维分值按当前 score 合成合同的值不一致，正式计算用的是当前合成值（RECOMPUTED 行），不采信文件里的总分"
+    print(json.dumps(out, ensure_ascii=False))
 
 
 def main():
@@ -411,7 +551,8 @@ def main():
     a.add_argument("--out"); a.add_argument("--stdout-only", action="store_true"); a.set_defaults(fn=cmd_actual)
     rp = sub.add_parser("report"); rp.add_argument("--prediction", required=True); rp.add_argument("--out"); rp.set_defaults(fn=cmd_report)
     c = sub.add_parser("calibrate"); c.add_argument("--predictions", default="predictions"); c.add_argument("--actuals", default="actuals"); c.add_argument("--created-at"); c.set_defaults(fn=cmd_calibrate)
-    t = sub.add_parser("backtest"); t.add_argument("--data", required=True); t.add_argument("--expect-top", required=True); t.add_argument("--expect-bottom", required=True); t.add_argument("--tolerance", type=float, default=2.0); t.set_defaults(fn=cmd_backtest)
+    t = sub.add_parser("backtest"); t.add_argument("--data", required=True); t.add_argument("--expect-top", required=True); t.add_argument("--expect-bottom", required=True); t.add_argument("--tolerance", type=float, default=2.0)
+    t.add_argument("--exploratory", action="store_true", help="只读旧三字段汇总 [{episode,total,log_plays}]，出相关性与首尾，不出正式 pass"); t.set_defaults(fn=cmd_backtest)
     args = ap.parse_args()
     args.fn(args)
 
