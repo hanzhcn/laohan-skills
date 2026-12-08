@@ -30,6 +30,8 @@
 
 注意：接口为逆向元宝/视频号行为，随时可能失效（已知：Step2 合法返回 201）。
 """
+from __future__ import annotations
+
 import http.client
 import ipaddress
 import json
@@ -180,15 +182,18 @@ def _tcp_connect(host: str, addrs: list, timeout):
     last = None
     for text in addrs:
         ip = ipaddress.ip_address(text)
+        family = socket.AF_INET6 if ip.version == 6 else socket.AF_INET
         target = (text, 443, 0, 0) if ip.version == 6 else (text, 443)
-        sock = socket.socket(ip.family, socket.SOCK_STREAM)
-        sock.settimeout(timeout)
+        sock = None
         try:
+            sock = socket.socket(family, socket.SOCK_STREAM)
+            sock.settimeout(timeout)
             sock.connect(target)
             return sock
-        except OSError as e:
-            last = e
-            sock.close()
+        except OSError as error:
+            last = error
+            if sock is not None:
+                sock.close()
     raise last if last is not None else OSError("无已验证地址")
 
 

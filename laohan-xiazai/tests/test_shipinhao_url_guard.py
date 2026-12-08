@@ -67,6 +67,8 @@ class FakeContext:
 
     def __init__(self):
         self.sni = []
+        self.verify_mode = ssl.CERT_REQUIRED
+        self.check_hostname = True
 
     def wrap_socket(self, sock, server_hostname=None):
         self.sni.append(server_hostname)
@@ -92,6 +94,7 @@ class GuardTest(unittest.TestCase):
         self.ctx = FakeContext()
         self.rec = Recorder()
         m.OPENER = self.rec
+        self._real_tcp = m._tcp_connect
         m._tcp_connect = self._tcp
         self._real_dns, m.socket.getaddrinfo = m.socket.getaddrinfo, self._getaddrinfo
         self._real_socket, m.socket.socket = m.socket.socket, self._no_socket
@@ -127,6 +130,35 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.sock_made, [])
 
     # ---- 纯解析 ----
+    def test_tcp_connector_selects_family_and_uses_only_supplied_addresses(self):
+        calls = []
+        class StubSocket:
+            def __init__(self, family, kind):
+                self.family = family
+                calls.append(("socket", family, kind))
+
+            def settimeout(self, timeout):
+                calls.append(("timeout", timeout))
+
+            def connect(self, target):
+                calls.append(("connect", target))
+                if self.family == socket.AF_INET6:
+                    raise OSError("unavailable test interface")
+
+            def close(self):
+                calls.append(("close", self.family))
+
+        self.mod.socket.socket = StubSocket
+        connected = self._real_tcp("media.example", ["2001:db8::1", "192.0.2.1"], 4)
+        self.assertEqual(connected.family, socket.AF_INET)
+        self.assertEqual(calls, [
+            ("socket", socket.AF_INET6, socket.SOCK_STREAM),
+            ("timeout", 4), ("connect", ("2001:db8::1", 443, 0, 0)), ("close", socket.AF_INET6),
+            ("socket", socket.AF_INET, socket.SOCK_STREAM),
+            ("timeout", 4), ("connect", ("192.0.2.1", 443)),
+        ])
+        self.assertEqual(self.dns, 0)
+
     def test_parse_accepts_https_dns_host(self):
         m = self.mod
         self.assertEqual(m.parse_https_url("https://Finder.Example.com./a.mp4?x=1#f"), "finder.example.com")
@@ -134,7 +166,7 @@ class GuardTest(unittest.TestCase):
 
     def test_parse_rejects(self):
         bad = [
-            "http://finder.example.com/x", "file:///etc/passwd", "gopher://127.1:3000",
+            "http://finder.example.com/x", "file:///not-a-media-file.mp4", "gopher://example.invalid/media",
             "ftp://finder.example.com/x", "//finder.example.com/x", "https:///x",
             "https://127.0.0.1/x.mp4", "https://2130706433/x", "https://[::1]/x",
             "https://user:pw@finder.example.com/x", "https://finder.example.com:8443/x",
@@ -188,7 +220,7 @@ class GuardTest(unittest.TestCase):
         m = self.mod
         bad = ["https://evil.example/api", "http://yuanbao.tencent.com/api/weixin/get_parse_result",
                "https://yuanbao.tencent.com.evil.example/api", "https://evil-yuanbao.tencent.com/api",
-               "https://channels.weixin.qq.com@evil.example/x", "file:///etc/passwd"]
+               "https://channels.weixin.qq.com@evil.example/x", "file:///not-a-media-file.mp4"]
         for url in bad:
             with self.subTest(url=url):
                 with self.assertRaises(m.UrlRefused):
@@ -240,7 +272,7 @@ class GuardTest(unittest.TestCase):
     # ---- 下载入口与重定向 ----
     def test_open_media_refused_without_request(self):
         m = self.mod
-        for url in ["https://127.0.0.1/x.mp4", "http://finder.example.com/x", "gopher://127.1:3000"]:
+        for url in ["https://127.0.0.1/x.mp4", "http://finder.example.com/x", "gopher://example.invalid/media"]:
             with self.subTest(url=url):
                 with self.assertRaises(m.UrlRefused):
                     m.open_media(url)
@@ -363,7 +395,7 @@ class GuardTest(unittest.TestCase):
     def test_check_url_cli(self):
         m = self.mod
         self.assertEqual(m.cmd_check_url(["https://finder.example.com/a"]), 0)
-        self.assertEqual(m.cmd_check_url(["gopher://127.1:3000"]), 1)
+        self.assertEqual(m.cmd_check_url(["gopher://example.invalid/media"]), 1)
         self.assertEqual(m.cmd_check_url(["https://127.0.0.1/x", "--resolve"]), 1)
         self.map = ["192.168.1.1"]
         self.assertEqual(m.cmd_check_url(["https://finder.example.com/x", "--resolve"]), 1)
