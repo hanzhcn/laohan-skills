@@ -25,7 +25,7 @@ Jeffrey 2026-10-02指出开发中凭记忆判断外部行为会出错。本skill
 | 装软件 / 配置工具（claude-mem 等 5 个本地教程；ECC 教程仅存档，2026-11-24 起维护者本机已卸载） | laohan-jiaocheng |
 | AI 资讯 / 日报 / 热点 | aihot |
 | 平台内容下载、评论、博主数据 | laohan-xiazai |
-| 视频号下载、JS 渲染/反爬抓取降级 | 见 `~/.claude/rules/cli-tools.md` 总路由 |
+| 视频号下载、JS 渲染/反爬抓取降级 | laohan-xiazai（视频号见 `laohan-xiazai/references/other-platforms.md`，降级链见 `laohan-xiazai/references/browser-fallback.md`） |
 
 ## 三路检索（按问题类型选路线）
 
@@ -39,7 +39,7 @@ Jeffrey 2026-10-02指出开发中凭记忆判断外部行为会出错。本skill
 
 ## 工具链与降级
 
-0. **外部环境适配**（本机没有 anysearch / 上述 hook 语境不适用时）：三路检索的**方法论不变**，只换引擎——官方文档路：`WebFetch` 读官方 URL（或 `curl -sL "https://r.jina.ai/<官方URL>"`）；GitHub issue 路：`gh search issues`（外部装 [gh](https://cli.github.com/) 即可，与引擎无关）；社区心得路：原生 WebSearch，被限/无原生搜索时用 `curl -sL "https://html.duckduckgo.com/html/?q=<query>"` 或 SearXNG 公共实例。**输出合同（来源标注/版本日期）在任何环境下都强制**。零依赖兜底命令详见 laohan-xiazai 的「外部环境自举」节。
+0. **外部环境适配**（本机没有 anysearch / 上述 hook 语境不适用时）：三路检索的**方法论不变**，只换引擎——官方文档路：`WebFetch` 读官方 URL（或 `curl -sL "https://r.jina.ai/<官方URL>"`）；GitHub issue 路：`gh search issues`（外部装 [gh](https://cli.github.com/) 即可，与引擎无关）；社区心得路：原生 WebSearch，被限/无原生搜索时用 `curl -sL "https://html.duckduckgo.com/html/?q=<query>"` 或 SearXNG 公共实例。**输出合同（来源标注/版本日期）在任何环境下都强制**。零依赖兜底命令详见 `laohan-xiazai/references/bootstrap.md` 的「外部环境自举」节。
 
 1. **anysearch**（默认引擎）：
 
