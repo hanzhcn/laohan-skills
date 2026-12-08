@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-import {copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, existsSync} from 'node:fs';
+import {copyFileSync, createWriteStream, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
 import {dirname, extname, join, relative, resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash, randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import dns from 'node:dns';
+import https from 'node:https';
+import net from 'node:net';
 
 const envFile = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(envFile)) {
@@ -30,11 +33,22 @@ const required = (name) => {
   return value;
 };
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
-const writeJson = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+/* 清单与配套文档一律先写同目录临时文件再 rename，读者不会读到半截 JSON。 */
+const writeAtomic = (file, content) => {
+  const temp = file + '.tmp-' + process.pid + '-' + randomBytes(4).toString('hex');
+  try {
+    writeFileSync(temp, content);
+    renameSync(temp, file);
+  } finally {
+    if (existsSync(temp)) unlinkSync(temp);
+  }
+};
+const writeJson = (file, value) => writeAtomic(file, JSON.stringify(value, null, 2) + '\n');
 const now = () => new Date().toISOString();
 const safeName = (value) => String(value).replace(/[^a-zA-Z0-9_-]+/g, '_');
 const mkdir = (path) => mkdirSync(path, {recursive: true});
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+const firstLine = (error) => String(error?.message || error).split('\n')[0].slice(0, 300);
 /* 本地候选的"视频类"媒体类型集合（2026-09-30 修）。
  * 缺口实证：此处原为单值判定 `asset.media_type === 'video'`，而 catalog 的真实词表是 5 类
  * （docs/素材库license形态审计.md:16：stock_photo 36 ／ stock_video 17 ／ ppt_slide 11 ／ image 1 ／ video 1）：
@@ -67,22 +81,109 @@ const providers = {
   },
 };
 
+/* 远程只走已核的 provider 主机，出处见 references/providers.md。
+ * API 主机是本脚本拼出的固定地址；媒体地址来自 provider 响应，每次（含重定向的每一跳）都按同一张表复核。
+ * 没有上游依据的主机不默认放行：具名失败，改用本地素材或 `download --file` 手动文件。 */
+const REMOTE_HOSTS = {
+  pexels: {api: ['api.pexels.com'], media: ['player.vimeo.com']},
+  pixabay: {api: ['pixabay.com'], media: ['cdn.pixabay.com']},
+  coverr: {api: ['api.coverr.co'], media: ['storage.coverr.co']},
+};
+const REMOTE_IDLE_MS = 30000;
+const REMOTE_TOTAL_MS = 600000;
+const REMOTE_MAX_BYTES = 8 * 1024 ** 3;
+const API_MAX_BYTES = 32 * 1024 ** 2;
+const MAX_REDIRECTS = 5;
+
+const isPublicIp = (address) => {
+  if (net.isIPv4(address)) {
+    const [a, b] = address.split('.').map(Number);
+    return !(a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && b >= 18 && b <= 19) || a >= 224);
+  }
+  if (net.isIPv6(address)) {
+    const value = address.toLowerCase();
+    const mapped = value.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPublicIp(mapped[1]);
+    return value !== '::' && value !== '::1' && !/^::ffff:/.test(value) && !/^(fc|fd|fe[89ab])/.test(value) && !/^2001:(db8|0:)/.test(value);
+  }
+  return false;
+};
+
+/* 纯解析校验：不合规在这里就失败，解析与连接都不会发生。报错只带主机名，不带路径、查询或凭据。 */
+const assertRemoteUrl = (rawUrl, provider, kind) => {
+  let url;
+  try { url = new URL(String(rawUrl)); } catch { throw new Error('远程地址不是合法 URL'); }
+  const allowed = REMOTE_HOSTS[provider]?.[kind] || [];
+  if (!allowed.length) throw new Error(provider + ' 没有已核的远程' + (kind === 'api' ? ' API' : '媒体') + '来源，改用本地素材或 --file 手动文件');
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== 'https:') throw new Error('远程来源只允许 https，已拒绝：' + host);
+  if (url.username || url.password || (url.port && url.port !== '443')) throw new Error('远程地址带用户信息或非默认端口，已拒绝：' + host);
+  if (!allowed.includes(host)) throw new Error('远程主机不在已核白名单，未发出请求：' + host);
+  return url;
+};
+
+const resolvePublic = async (host) => {
+  const addresses = await new Promise((done, fail) => dns.lookup(host, {all: true}, (error, list) => (
+    error ? fail(new Error('远程主机解析失败：' + host)) : done((list || []).map((entry) => entry.address))
+  )));
+  if (!addresses.length || !addresses.every(isPublicIp)) throw new Error('远程主机解析到非公开地址，未发出请求：' + host);
+  return addresses;
+};
+
+/* 发起一次已校验的请求：连接使用刚校验过的地址（自定义 lookup），TLS 保持默认主机名校验，不继承任何代理。 */
+const openGuarded = async (rawUrl, provider, kind, headers = {}) => {
+  let url = assertRemoteUrl(rawUrl, provider, kind);
+  for (let hop = 0; ; hop += 1) {
+    if (hop >= MAX_REDIRECTS) throw new Error('远程来源重定向次数过多');
+    const addresses = await resolvePublic(url.hostname);
+    const response = await new Promise((done, fail) => {
+      let index = 0;
+      const pinned = (hostname, options, callback) => {
+        if (options?.all) return callback(null, addresses.map((address) => ({address, family: net.isIP(address)})));
+        const address = addresses[index++ % addresses.length];
+        callback(null, address, net.isIP(address));
+      };
+      const request = https.request(url, {method: 'GET', headers, agent: false, lookup: pinned}, done);
+      request.setTimeout(REMOTE_IDLE_MS, () => request.destroy(new Error('远程来源无响应，已超时中止')));
+      request.on('error', fail);
+      request.end();
+    });
+    if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
+      const location = response.headers.location;
+      response.destroy();
+      if (!location) throw new Error('远程来源重定向但缺少目标地址');
+      url = assertRemoteUrl(new URL(location, url).href, provider, kind);
+      continue;
+    }
+    return response;
+  }
+};
+
 const rateLimitHeaders = (response) => Object.fromEntries(
   ['x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'ratelimit-limit', 'ratelimit-remaining', 'ratelimit-reset', 'retry-after']
-    .map((name) => [name, response.headers.get(name)])
-    .filter(([, value]) => value !== null),
+    .map((name) => [name, response.headers[name]])
+    .filter(([, value]) => value !== undefined && value !== null),
 );
 
-const fetchJson = async (url, headers = {}) => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
-  try {
-    const response = await fetch(url, {headers, signal: controller.signal});
-    if (!response.ok) throw new Error(response.status + ' ' + (await response.text()).slice(0, 300));
-    return {data: await response.json(), rate_limit: rateLimitHeaders(response)};
-  } finally {
-    clearTimeout(timeout);
+const fetchJson = async (provider, url, headers = {}) => {
+  const response = await openGuarded(url, provider, 'api', headers);
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    response.destroy();
+    throw new Error('HTTP ' + response.statusCode);
   }
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of response) {
+      size += chunk.length;
+      if (size > API_MAX_BYTES) throw new Error('API 响应超过大小上限');
+      chunks.push(chunk);
+    }
+  } finally {
+    response.destroy();
+  }
+  return {data: JSON.parse(Buffer.concat(chunks).toString('utf8')), rate_limit: rateLimitHeaders(response)};
 };
 
 const bestPexelsFile = (files = []) => {
@@ -94,7 +195,7 @@ const searchPexels = async (query, perPage) => {
   const key = process.env.PEXELS_API_KEY;
   if (!key) throw new Error('缺 PEXELS_API_KEY');
   const url = 'https://api.pexels.com/v1/videos/search?query=' + encodeURIComponent(query) + '&per_page=' + perPage + '&orientation=landscape';
-  const {data, rate_limit} = await fetchJson(url, {Authorization: key});
+  const {data, rate_limit} = await fetchJson('pexels', url, {Authorization: key});
   return {rate_limit, candidates: (data.videos || []).map((video) => {
     const file = bestPexelsFile(video.video_files);
     if (!file) return null;
@@ -118,7 +219,7 @@ const searchPixabay = async (query, perPage) => {
   const key = process.env.PIXABAY_API_KEY;
   if (!key) throw new Error('缺 PIXABAY_API_KEY');
   const url = 'https://pixabay.com/api/videos/?key=' + encodeURIComponent(key) + '&q=' + encodeURIComponent(query) + '&per_page=' + Math.max(3, perPage) + '&safesearch=true&video_type=film';
-  const {data, rate_limit} = await fetchJson(url);
+  const {data, rate_limit} = await fetchJson('pixabay', url);
   return {rate_limit, candidates: (data.hits || []).map((video) => {
     const file = video.videos?.large?.url ? video.videos.large : video.videos?.medium;
     if (!file?.url) return null;
@@ -127,7 +228,7 @@ const searchPixabay = async (query, perPage) => {
       asset_id: String(video.id),
       page_url: video.pageURL,
       download_url: file.url,
-      preview_url: file.thumbnail || null,
+      preview_url: video.thumbnail || null,
       creator: video.user || null,
       creator_url: video.user && video.user_id ? 'https://pixabay.com/users/' + video.user + '-' + video.user_id + '/' : null,
       width: file.width || null,
@@ -142,7 +243,7 @@ const searchCoverr = async (query, perPage) => {
   const key = process.env.COVERR_API_KEY;
   if (!key) throw new Error('缺 COVERR_API_KEY');
   const url = 'https://api.coverr.co/videos?query=' + encodeURIComponent(query) + '&page_size=' + perPage + '&urls=true';
-  const {data, rate_limit} = await fetchJson(url, {Authorization: 'Bearer ' + key});
+  const {data, rate_limit} = await fetchJson('coverr', url, {Authorization: 'Bearer ' + key});
   return {rate_limit, candidates: (data.hits || []).map((video) => {
     const download = video.urls?.mp4_download || video.urls?.mp4;
     if (!download) return null;
@@ -165,9 +266,9 @@ const searchCoverr = async (query, perPage) => {
 const localVideoExtensions = new Set(['.mp4', '.mov', '.mkv', '.m4v', '.webm']);
 
 const materialTokens = (query) => {
-  const base = query.toLowerCase().split(/[^a-z0-9\u4e00-\u9fff]+/i).filter((term) => term.length > 1);
+  const base = query.toLowerCase().split(/[^a-z0-9一-鿿]+/i).filter((term) => term.length > 1);
   const tokens = new Set(base);
-  for (const value of base) if (/^[\u4e00-\u9fff]{4,}$/.test(value)) for (let index = 0; index < value.length - 1; index += 1) tokens.add(value.slice(index, index + 2));
+  for (const value of base) if (/^[一-鿿]{4,}$/.test(value)) for (let index = 0; index < value.length - 1; index += 1) tokens.add(value.slice(index, index + 2));
   return [...tokens];
 };
 
@@ -285,9 +386,100 @@ const providerSearch = async (provider, terms, perProvider, localLibrary) => {
       candidate_count: 0,
       elapsed_ms: Date.now() - started,
       rate_limits: [],
-      error: error.message,
+      error: firstLine(error),
       candidates: [],
     };
+  }
+};
+
+/* 媒体流式写入同卷临时文件；超时、超量、中断都直接中止。错误只保留状态与原因，不回显响应正文或带签名的地址。 */
+const streamRemoteToFile = async (candidate, destination) => {
+  const response = await openGuarded(candidate.download_url, candidate.provider, 'media');
+  if (response.statusCode !== 200) {
+    response.destroy();
+    throw new Error('HTTP ' + response.statusCode);
+  }
+  const output = createWriteStream(destination, {flags: 'wx'});
+  const timer = setTimeout(() => response.destroy(new Error('远程下载超过时间上限，已中止')), REMOTE_TOTAL_MS);
+  let bytes = 0;
+  try {
+    await new Promise((done, fail) => {
+      response.on('data', (chunk) => {
+        bytes += chunk.length;
+        if (bytes > REMOTE_MAX_BYTES) return response.destroy(new Error('远程文件超过大小上限，已中止'));
+        if (!output.write(chunk)) response.pause();
+      });
+      output.on('drain', () => response.resume());
+      response.on('aborted', () => fail(new Error('远程下载中断')));
+      response.on('error', fail);
+      output.on('error', fail);
+      output.on('finish', done);
+      response.on('end', () => output.end());
+    });
+  } finally {
+    clearTimeout(timer);
+    output.destroy();
+  }
+};
+
+/* 清单锁只包住「读清单 → 改 → 原子写」；取回、探测、抽帧都在锁外。
+ * 持有者进程已退出即视为残留锁并自动清理，不会成为永久卡点。
+ * 拆锁权由 .break 文件互斥，避免两个等待者同时拆同一把锁。 */
+const LOCK_WAIT_MS = Number(process.env.SUCAI_LOCK_WAIT_MS || 15000);
+const BREAK_STALE_MS = 10000;
+const processAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+};
+const breakStale = (lock, breakLock) => {
+  try {
+    writeFileSync(breakLock, JSON.stringify({pid: process.pid}) + '\n', {flag: 'wx'});
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    try {
+      if (Date.now() - statSync(breakLock).mtimeMs > BREAK_STALE_MS) unlinkSync(breakLock);
+    } catch (ignored) { /* 已被其他等待者清理 */
+    }
+    return;
+  }
+  try {
+    const holder = Number(JSON.parse(readFileSync(lock, 'utf8')).pid);
+    if (!Number.isInteger(holder) || !processAlive(holder)) unlinkSync(lock);
+  } catch (ignored) { /* 锁刚被别人替换或移除，回到等待 */
+  } finally {
+    try { unlinkSync(breakLock); } catch (ignored) { /* 已清理 */
+    }
+  }
+};
+const withManifestLock = async (materialFile, critical) => {
+  const lock = materialFile + '.lock';
+  const breakLock = lock + '.break';
+  const started = Date.now();
+  for (;;) {
+    try {
+      writeFileSync(lock, JSON.stringify({pid: process.pid, at: now()}) + '\n', {flag: 'wx'});
+      break;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      let holder = null;
+      try { holder = Number(JSON.parse(readFileSync(lock, 'utf8')).pid); } catch (ignored) { /* 读不到视为残留 */
+      }
+      if (holder === null || !processAlive(holder)) breakStale(lock, breakLock);
+      if (Date.now() - started >= LOCK_WAIT_MS) {
+        throw new Error('素材清单正被其他进程写入，等待超时：' + lock + '（确认没有进程在写后可删除该文件再重试）');
+      }
+      await new Promise((pause) => setTimeout(pause, 25 + Math.floor(Math.random() * 50)));
+    }
+  }
+  try {
+    return await critical();
+  } finally {
+    try { unlinkSync(lock); } catch (ignored) { /* 已被当作残留清理 */
+    }
   }
 };
 
@@ -353,9 +545,11 @@ const createSearchManifest = async () => {
       provider_errors,
     });
   }
-  writeJson(join(out, '素材清单.json'), manifest);
-  writeFileSync(join(out, '素材清单.md'), renderMarkdown(manifest));
-  writeFileSync(join(out, '_credits.md'), renderCredits(manifest));
+  await withManifestLock(join(out, '素材清单.json'), () => {
+    writeJson(join(out, '素材清单.json'), manifest);
+    writeAtomic(join(out, '素材清单.md'), renderMarkdown(manifest));
+    writeAtomic(join(out, '_credits.md'), renderCredits(manifest));
+  });
   console.log('已写入 ' + join(out, '素材清单.json'));
 };
 
@@ -376,55 +570,132 @@ const renderCredits = (manifest) => {
   return lines.join('\n') + '\n';
 };
 
+/* 正式路径只收「首次出现」的内容：同名文件已存在时必须 SHA 相同，否则拒绝原地替换。
+ * 返回 true 表示本次新建，false 表示沿用原文件。 */
+const publishFile = (staged, destination, digest) => {
+  try {
+    linkSync(staged, destination);
+    return true;
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    if (sha256(destination) !== digest) throw new Error('同名文件已存在且内容不同，拒绝原地替换：' + destination);
+    return false;
+  }
+};
+
+const STAGING_PREFIX = '.sucai-staging-';
+
 const download = async () => {
   const materialFile = required('--manifest');
   const beat = required('--beat');
   const candidateId = required('--candidate');
+  const manualFile = option('--file');
   const out = option('--out', dirname(materialFile));
-  const manifest = loadMaterial(readJson(materialFile));
-  const item = manifest.items.find((entry) => entry.beat_id === beat);
-  const candidate = item?.candidates.find((entry) => entry.candidate_id === candidateId);
-  if (!candidate) throw new Error('找不到 candidate: ' + candidateId);
+  if (manualFile && !existsSync(resolve(manualFile))) throw new Error('--file 文件不存在');
+  const initialCandidate = loadMaterial(readJson(materialFile)).items.find((entry) => entry.beat_id === beat)
+    ?.candidates.find((entry) => entry.candidate_id === candidateId);
+  if (!initialCandidate) throw new Error('找不到 candidate: ' + candidateId);
   const filesDir = join(out, 'broll-assets', 'files');
   const thumbsDir = join(out, 'broll-assets', 'thumbs');
-  mkdir(filesDir);
-  mkdir(thumbsDir);
-  const filename = safeName(beat + '_' + candidate.provider + '_' + candidate.asset_id) + '.mp4';
-  const target = join(filesDir, filename);
+  const base = safeName(beat + '_' + initialCandidate.provider + '_' + initialCandidate.asset_id);
+  const target = join(filesDir, base + '.mp4');
+  const thumbnail = join(thumbsDir, base + '.jpg');
+  /* 同卷 staging：取回、探测、抽帧全部成功后才进入正式路径；失败时正式目录不留文件。 */
+  const staging = join(out, 'broll-assets', STAGING_PREFIX + process.pid + '-' + Date.now().toString(36));
+  const stagedFile = join(staging, base + '.mp4');
+  const stagedThumb = join(staging, base + '.jpg');
+  let outcome;
   try {
-    if (candidate.provider === 'local') {
-      if (!candidate.local_source_path || !existsSync(candidate.local_source_path)) throw new Error('本地源文件不存在');
-      copyFileSync(candidate.local_source_path, target);
+    mkdirSync(staging, {recursive: true});
+    if (manualFile) copyFileSync(resolve(manualFile), stagedFile);
+    else if (initialCandidate.provider === 'local') {
+      if (!initialCandidate.local_source_path || !existsSync(initialCandidate.local_source_path)) throw new Error('本地源文件不存在');
+      copyFileSync(initialCandidate.local_source_path, stagedFile);
+    } else if (initialCandidate.download_url) {
+      await streamRemoteToFile(initialCandidate, stagedFile);
     } else {
-      const response = await fetch(candidate.download_url);
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      writeFileSync(target, Buffer.from(await response.arrayBuffer()));
+      throw new Error('候选没有来源地址');
     }
-    const probe = JSON.parse(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=width,height', '-of', 'json', target]));
-    const duration = Number(probe.format?.duration || candidate.duration_s || 1);
-    const thumbnail = join(thumbsDir, safeName(beat + '_' + candidate.provider + '_' + candidate.asset_id) + '.jpg');
-    run('ffmpeg', ['-y', '-v', 'error', '-ss', String(Math.max(0, duration / 3)), '-i', target, '-frames:v', '1', '-vf', 'scale=960:-2', thumbnail]);
-    candidate.local_path = relative(out, target);
-    candidate.thumb_path = relative(out, thumbnail);
-    candidate.sha256 = sha256(target);
-    candidate.thumb_sha256 = sha256(thumbnail);
-    candidate.download_status = 'downloaded_unverified';
-    candidate.width = probe.streams?.[0]?.width || candidate.width;
-    candidate.height = probe.streams?.[0]?.height || candidate.height;
-    candidate.duration_s = duration;
-    item.status = 'candidate_unverified';
-    console.log('已下载 ' + target + '；先查看 ' + thumbnail + '，再执行 verify。');
+    const probe = JSON.parse(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=width,height,codec_type:stream_disposition=attached_pic', '-of', 'json', stagedFile]));
+    const video = probe.streams?.find((stream) => stream.codec_type === 'video' && stream.disposition?.attached_pic !== 1);
+    if (!video) throw new Error('源文件没有视频画面，不能作为 B-roll');
+    const duration = Number(probe.format?.duration || initialCandidate.duration_s || 1);
+    run('ffmpeg', ['-y', '-v', 'error', '-ss', String(Math.max(0, duration / 3)), '-i', stagedFile, '-frames:v', '1', '-vf', 'scale=960:-2', stagedThumb]);
+    outcome = {
+      sha256: sha256(stagedFile),
+      width: video.width || initialCandidate.width,
+      height: video.height || initialCandidate.height,
+      duration_s: duration,
+    };
   } catch (error) {
-    candidate.download_status = 'download_failed';
-    candidate.download_error = error.message;
-    console.error('下载失败，已写入素材清单：' + error.message);
+    outcome = {failure: firstLine(error)};
   }
-  writeJson(materialFile, manifest);
-  writeFileSync(join(out, '素材清单.md'), renderMarkdown(manifest));
+  let note = '';
+  try {
+    await withManifestLock(materialFile, () => {
+      const manifest = loadMaterial(readJson(materialFile));
+      const item = manifest.items.find((entry) => entry.beat_id === beat);
+      const candidate = item?.candidates.find((entry) => entry.candidate_id === candidateId);
+      if (!candidate) throw new Error('素材清单已变化，找不到 candidate: ' + candidateId);
+      if (safeName(beat + '_' + candidate.provider + '_' + candidate.asset_id) !== base) throw new Error('素材清单已变化，候选命名不一致：' + candidateId);
+      const first = !candidate.sha256;
+      if (!outcome.failure && candidate.sha256 && candidate.sha256 !== outcome.sha256) outcome = {failure: '候选已登记其他内容的摘要，拒绝替换：' + candidateId};
+      if (!outcome.failure) {
+        try {
+          mkdirSync(filesDir, {recursive: true});
+          const created = publishFile(stagedFile, target, outcome.sha256);
+          mkdirSync(thumbsDir, {recursive: true});
+          if (created) renameSync(stagedThumb, thumbnail);
+          else if (!existsSync(thumbnail)) linkSync(stagedThumb, thumbnail);
+        } catch (error) {
+          outcome = {failure: firstLine(error)};
+        }
+      }
+      if (outcome.failure) {
+        /* 失败只留失败证据：不改 visual_verdict、verified_at 和选中结果；已发布文件完好时清单原样保留。 */
+        const recorded = candidate.local_path ? join(out, candidate.local_path) : null;
+        const intact = Boolean(recorded && candidate.sha256 && existsSync(recorded) && sha256(recorded) === candidate.sha256);
+        if (!intact) {
+          if (!candidate.sha256) candidate.download_status = 'download_failed';
+          candidate.download_error = outcome.failure;
+          candidate.download_failed_at = now();
+        }
+        if (recorded && !existsSync(recorded)) note = '；已登记文件缺失：' + candidate.local_path;
+      } else {
+        candidate.local_path = relative(out, target);
+        candidate.thumb_path = relative(out, thumbnail);
+        candidate.sha256 = outcome.sha256;
+        candidate.thumb_sha256 = sha256(thumbnail);
+        candidate.width = outcome.width;
+        candidate.height = outcome.height;
+        candidate.duration_s = outcome.duration_s;
+        delete candidate.download_error;
+        delete candidate.download_failed_at;
+        if (first) {
+          /* 首次发布的是新内容：记录里已有的任何结论都不能继承；相同 SHA 重跑则原样保留人审与选中。 */
+          candidate.download_status = 'downloaded_unverified';
+          candidate.visual_verdict = 'unreviewed';
+          delete candidate.verified_at;
+          delete candidate.visual_reason;
+          if (item.selected_candidate_id === candidateId) item.selected_candidate_id = null;
+          item.status = item.selected_candidate_id ? 'visually_verified' : 'candidate_unverified';
+        }
+      }
+      writeJson(materialFile, manifest);
+      writeAtomic(join(out, '素材清单.md'), renderMarkdown(manifest));
+    });
+  } finally {
+    rmSync(staging, {recursive: true, force: true});
+  }
+  if (outcome.failure) {
+    console.error('下载失败：' + outcome.failure + note);
+    process.exitCode = 1;
+    return;
+  }
+  console.log('已下载 ' + target + '；先查看 ' + thumbnail + '，再执行 verify。');
 };
 
-const verify = () => {
-  const materialFile = required('--manifest');
+const verify = (materialFile) => {
   const beat = required('--beat');
   const candidateId = required('--candidate');
   const verdict = required('--verdict');
@@ -453,9 +724,8 @@ const verify = () => {
       : 'no_approved_candidate';
   }
   writeJson(materialFile, manifest);
-  const out = base;
-  writeFileSync(join(out, '素材清单.md'), renderMarkdown(manifest));
-  writeFileSync(join(out, '_credits.md'), renderCredits(manifest));
+  writeAtomic(join(base, '素材清单.md'), renderMarkdown(manifest));
+  writeAtomic(join(base, '_credits.md'), renderCredits(manifest));
   console.log('已记录 ' + beat + ' -> ' + verdict);
 };
 
@@ -467,8 +737,10 @@ const report = () => {
 try {
   if (command === 'search') await createSearchManifest();
   else if (command === 'download') await download();
-  else if (command === 'verify') verify();
-  else if (command === 'report') report();
+  else if (command === 'verify') {
+    const materialFile = required('--manifest');
+    await withManifestLock(materialFile, () => verify(materialFile));
+  } else if (command === 'report') report();
   else throw new Error('用法: sucai.mjs <search|download|verify|report> ...');
 } catch (error) {
   console.error('FAIL ' + error.message);

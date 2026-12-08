@@ -1,6 +1,6 @@
 ---
 name: laohan-sucai
-version: "1.2.2-candidate"
+version: "1.2.3-candidate"
 description: B-roll 素材供应器。读取⑨导演的 source manifest，搜索、下载、抽帧并记录可授权现实素材；只有视觉复核通过的资产可交⑪动画生产。Use when 用户说配素材、找B-roll、补真实场景、下载素材、审核素材、进入⑩素材，或⑨导演将 beat 路由为 BROLL_STOCK。
 ---
 
@@ -32,8 +32,11 @@ node scripts/sucai.mjs search --source 09-导演/source-manifest.json --out 10-�
 # accepted final使用过的网络素材才晋升永久素材库
 node scripts/material-library.mjs promote-episode episodes/<slug>
 
-# 下载一个候选，并生成缩略图供实际视觉检查
+# 下载一个候选，并生成缩略图供实际视觉检查（失败退出非零，正式目录不留文件）
 node scripts/sucai.mjs download --manifest 10-素材/network/素材清单.json --beat B01 --candidate pexels:123
+
+# 远程主机不在已核名单时：从资产页手动下载，再用 --file 走同一条校验与抽帧
+node scripts/sucai.mjs download --manifest 10-素材/network/素材清单.json --beat B01 --candidate pexels:123 --file "/绝对路径/手动下载.mp4"
 
 # 先实际查看缩略图或 contact sheet，再记录判定
 node scripts/sucai.mjs verify --manifest 10-素材/network/素材清单.json --beat B01 --candidate pexels:123 --verdict pass --reason "主体、构图和事实边界均匹配"
@@ -54,11 +57,18 @@ node scripts/register-proof-asset.mjs episodes/<slug> B03 <proof-file> <thumb-fi
 3. 无论本地是否命中，Pexels、Pixabay、Coverr默认仍并行提供网络候选，以增加画面多样性。只有本期明确`--providers local`时才只查本地；Mixkit不做自动抓取。
 4. 记录每个provider的status、candidate_count、elapsed_ms、rate_limits，并分别记录本地/网络候选数；单个provider的无key、限流或失败不阻断其他provider。
 5. 写入`10-素材/network/素材清单.json`、`素材清单.md`、`_credits.md`；清单绑定当前source manifest，候选初始状态都是candidate_unverified。`material-library.mjs promote-episode`仍兼容历史episode的`10-素材/素材清单.json`，新episode只使用network分区。
-6. 只下载选择的candidate并使用FFmpeg抽帧；local候选先复制到本episode。
+6. 只下载选择的candidate并使用FFmpeg抽帧。脚本先在`10-素材/network/broll-assets/.sucai-staging-*`取回、探测、抽帧，全部成功才发布到`files/`与`thumbs/`；远程候选只连该provider已核的媒体主机（见 references/providers.md）。
 7. 实际检查人物、动作、画幅、水印、错误文字、字幕安全区和must_not_imply。
 8. 只有verify pass才标为visually_verified；selected candidate必须位于本期`10-素材/network/broll-assets/`并绑定文件/缩略图SHA，⑪只读取这种资产。
 9. Jeffrey接受final后，只把实际使用且已核验的网络素材通过`material-library.mjs promote-episode`晋升永久库；未采用的网络候选不入库。
 10. PROOF不进入库存B-roll搜索池。只把⑨已批准且绑定⑤`SUPPORTED claim_id`的同源evidence复制到`10-素材/network/proof-assets/`，不重做事实判断。
+
+## 下载与清单一致性
+
+- 同名正式文件已存在时，SHA 相同才保留原文件、缩略图、`visual_verdict` 和选中结果；SHA 不同直接拒绝替换，历史命名不放宽。
+- 首次发布的内容一律从 `unreviewed` 开始，清单里已有的旧结论不继承到新 SHA。
+- `download`、`verify`、`search` 写同一份清单时只锁“读→改→原子写”这一段，多个 beat 可以并发下载。
+- 错误输出和 `download_error` 只留摘要，不回显带签名的下载地址。
 
 ## 失败处理
 
@@ -68,7 +78,10 @@ node scripts/register-proof-asset.mjs episodes/<slug> B03 <proof-file> <thumb-fi
 | 本地素材库不存在或不可读 | 标 local provider error，继续远程 provider |
 | 全部无候选 | 标 no_result，返回⑨重新判断，不凑素材 |
 | 全部候选视觉不匹配 | 标 no_approved_candidate，修改检索词或手动补充，不得进入⑪ |
-| 下载失败 | 标 download_failed，不改变其他候选 |
+| 下载失败（缺源、非媒体、无画面、HTTP 错误、超时） | 退出非零，正式目录不留文件；未发布过的候选标 download_failed 与错误摘要，已发布且完好的候选连同人工结论原样保留 |
+| 远程主机不在已核名单 | 具名失败且不发请求；从资产页手动下载后用 `download --file` |
+| 同名文件或候选已绑定不同内容 | 拒绝原地替换；换候选或重新搜索，不手改清单摘要 |
+| 清单被其他进程占用 | 等待后重试；超时会指明锁文件，持有者已退出的残留锁自动清理 |
 | 视觉不匹配 | verify reject，不能因文本相关就通过 |
 
 ## 禁止事项
