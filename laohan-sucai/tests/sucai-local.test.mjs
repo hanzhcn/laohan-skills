@@ -295,7 +295,16 @@ test('活锁：等待持有者释放后再写，不丢结果', async () => {
 test('活锁等待超时：具名失败、不留产物；锁释放后重跑可恢复', async () => {
   const candidate = local('a', A);
   const t = caseRoot([['B01', [candidate]]]);
-  const release = holdLock(t.manifest + '.lock', 2000);
+  const lock = t.manifest + '.lock';
+  writeFileSync(lock, JSON.stringify({pid: process.pid}) + '\n', {flag: 'wx'});
+  try {
+    const blocked = await t.downloadAsync('B01', candidate, {SUCAI_LOCK_WAIT_MS: '120'});
+    assert.notEqual(blocked.rc, 0);
+    assert.match(blocked.stderr, /素材清单.*等待超时/);
+    assertNoArtifacts(t.out);
+  } finally {
+    unlinkSync(lock);
+  }
   const recovered = t.download('B01', candidate);
   assert.equal(recovered.rc, 0, recovered.stderr);
   assert.equal(sha(t.file('B01', candidate)), sha(A));
@@ -306,13 +315,13 @@ const signed = (url) => url + (url.includes('?') ? '&' : '?') + 'token=' + SECRE
 const noSecret = (...parts) => assert.equal(parts.join('\n').includes(SECRET), false, '不得回显带签名的地址');
 for (const [label, provider, url] of [
   ['非 URL 字符串', 'pixabay', 'not a url'],
-  ['file 协议', 'pixabay', 'file:///etc/passwd'],
+  ['file 协议', 'pixabay', 'file:///not-a-media-input.mp4'],
   ['协议相对地址', 'pixabay', '//cdn.pixabay.com/x.mp4'],
   ['http 明文', 'pixabay', 'http://cdn.pixabay.com/x.mp4'],
   ['回环 IPv4', 'pixabay', 'https://127.0.0.1/x.mp4'],
   ['回环 IPv6', 'pixabay', 'https://[::1]/x.mp4'],
   ['私网地址', 'pixabay', 'https://10.0.0.1/x.mp4'],
-  ['链路本地地址', 'pixabay', 'https://169.254.169.254/latest/meta-data'],
+  ['链路本地地址', 'pixabay', 'https://169.254.10.20/sample.mp4'],
   ['localhost', 'pixabay', 'https://localhost/x.mp4'],
   ['未核主机', 'pixabay', 'https://videos.pexels.com/x.mp4'],
   ['后缀伪装', 'pixabay', 'https://cdn.pixabay.com.evil.example/x.mp4'],
@@ -428,6 +437,64 @@ test('search 真实入口：本地库建清单，原子写入并释放锁', () =
   assert.ok(existsSync(join(out, '素材清单.md')) && existsSync(join(out, '_credits.md')));
   assert.ok(!existsSync(join(out, '素材清单.json.lock')));
   assert.deepEqual(result.net, []);
+});
+
+test('另指定资产目录后 verify 仍以清单里的真实路径读回', () => {
+  const candidate = local('out', A);
+  const t = caseRoot([['B01', [candidate]]]);
+  const alt = join(t.out, 'transfer');
+  const result = t.download('B01', candidate, ['--out', alt]);
+  assert.equal(result.rc, 0, result.stderr);
+  assert.equal(sha(join(t.out, t.pick('B01', candidate).local_path)), sha(A));
+  assert.equal(t.verify('B01', candidate, 'pass', '已核同一视频').rc, 0);
+  assert.equal(t.item('B01').selected_candidate_id, candidate.candidate_id);
+});
+
+test('搜索不能覆盖已有视觉复核结果', () => {
+  const candidate = local('a', A);
+  const t = caseRoot([['B01', [candidate]]]);
+  assert.equal(t.download('B01', candidate).rc, 0);
+  assert.equal(t.verify('B01', candidate, 'pass', '已核当前素材').rc, 0);
+  const before = text(t.manifest);
+  const source = join(t.out, 'source-manifest.json');
+  writeFileSync(source, JSON.stringify({broll_requests: [
+    {beat_id: 'B01', source_mode: 'BROLL_STOCK', visual_need: 'city traffic'},
+  ]}));
+  const result = sucai(['search', '--source', source, '--out', t.out, '--providers', 'local', '--local-library', lib]);
+  assert.notEqual(result.rc, 0);
+  assert.match(result.stderr, /已有视觉复核结果/);
+  assert.equal(text(t.manifest), before);
+  assert.deepEqual(result.net, []);
+});
+
+test('发布目录不能建立预览时不留下冒充产物的文件', () => {
+  const candidate = local('a', A);
+  const t = caseRoot([['B01', [candidate]]]);
+  mkdirSync(assetsDir(t.out));
+  const thumbDir = join(assetsDir(t.out), 'thumbs');
+  writeFileSync(thumbDir, 'temporary file');
+  const result = t.download('B01', candidate);
+  assert.notEqual(result.rc, 0);
+  assert.equal(existsSync(t.file('B01', candidate)), false);
+  assert.equal(text(thumbDir), 'temporary file');
+  assertNoStaging(t.out);
+});
+
+test('重新 verify 拒绝被换字节的媒体且保留原有选择', () => {
+  const a = local('a', A);
+  const b = local('b', B);
+  const t = caseRoot([['B01', [a,b]]]);
+  assert.equal(t.download('B01', a).rc, 0);
+  assert.equal(t.download('B01', b).rc, 0);
+  assert.equal(t.verify('B01', a, 'pass', '已核原素材').rc, 0);
+  assert.equal(t.verify('B01', b, 'reject', '另一个材料不适合').rc, 0);
+  assert.equal(t.item('B01').status, 'visually_verified');
+  const before = text(t.manifest);
+  copyFileSync(B, t.file('B01', a));
+  const result = t.verify('B01', a, 'pass', '继续核验');
+  assert.notEqual(result.rc, 0);
+  assert.match(result.stderr, /与下载记录不一致/);
+  assert.equal(text(t.manifest), before);
 });
 
 test('找不到 candidate：rc≠0，不改清单', () => {
