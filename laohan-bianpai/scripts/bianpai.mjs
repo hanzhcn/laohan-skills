@@ -43,6 +43,10 @@ const runtimeLock = join(root, 'workflow-runtime-lock.json');
 const skillsRoot = resolve(process.env.LAOHAN_SKILLS_ROOT || join(process.env.HOME, 'Documents/laohan-skills'));
 const scriptContractChecker = join(skillsRoot, 'laohan-chuangzuo/scripts/check-script-contract.mjs');
 const topicContractChecker = join(skillsRoot, 'laohan-xuanti/scripts/check-topic-contract.mjs');
+// 已知校验器通过全部坏档检查、但尚无唯一 AUTO_SELECTED 与最终选题时的固定整行输出。
+// 只认校验器 stderr 首行整行相等：BLOCKED 文本、后续行或 stdout 出现该字样（非法字段或任意 reason 冒充）不得取得计划内状态
+const AWAITING_TOPIC_SELECTION_LINE = 'AWAITING_TOPIC_SELECTION topic contract: 短名单审查不是正式①完成；必须有唯一AUTO_SELECTED及最终选题';
+const awaitingTopicSelection = (contract) => (contract.stderr || '').trim().split('\n')[0] === AWAITING_TOPIC_SELECTION_LINE;
 if (!existsSync(checker)) {
   console.error('未找到工作流契约检查器: ' + checker);
   process.exit(2);
@@ -451,6 +455,7 @@ const topicState = () => safely(() => {
       const contractMessage = (contract.stderr || contract.stdout || '').trim();
       if (contract.status !== 0) {
         if (contractMessage.includes('TOPIC_RESCAN_REQUIRED')) return {done: false, reason: contractMessage};
+        if (awaitingTopicSelection(contract)) return {done: false, awaitingSelection: true, reason: contractMessage};
         return {done: false, reason: `TOPIC_CONTRACT_BLOCKED：${contractMessage || '选题机械合同失败'}`};
       }
     }
@@ -1039,6 +1044,7 @@ if (command === 'next') {
   else if (next.skill === 'codex-direct-production') console.log(`# 下一步：${next.id}${next.name}\n\nHANDOFF_TO_CODEX\nepisode: ${basename(episodeDir)}\nexecutor: codex-direct-production\n${fields}\n\n- 需要落盘：${next.output}\n- 前置：⑦真实拍摄及当前稿件合同必须保留；Claude Code不得代写⑧—⑪产物。`);
   else if (next.id === '①' && topicState().reason.includes('TOPIC_RESCAN_REQUIRED')) console.log(`# 当前阶段：TOPIC_RESCAN_REQUIRED\n\nplanned_iteration: true\nblocked: false\n${fields}\n\n- ${topicState().reason}\n- 保留Jeffrey的否决原因和下一轮扫描方向，在同一01任务重新执行三路扫描并生成新候选；不得进入②。`);
   else if (next.id === '①' && topicState().reason.includes('WAITING_FOR_JEFFREY_EMOTION_SELECTION')) console.log(`# 当前阶段：WAITING_FOR_JEFFREY_EMOTION_SELECTION（历史合同）\n\nplanned_manual_gate: true\nblocked: false\n${fields}\n\n- ${topicState().reason}\n- 历史episode情绪筛选合同；新期五步法合同无此门槛。`);
+  else if (next.id === '①' && topicState().awaitingSelection) console.log(`# 当前阶段：AWAITING_TOPIC_SELECTION\n\nplanned_iteration: true\nblocked: false\n${fields}\n\n- ${topicState().reason}\n- 合法短名单已过机械合同，正式选题尚未确定：属于计划内①继续，不是合同违约。在同一01任务完成短名单审查，定出唯一AUTO_SELECTED并落盘最终选题；明确审核选中才写稿，不得进入②。`);
   else if (next.id === '①' && topicState().reason.includes('TOPIC_CONTRACT_BLOCKED')) console.log(`# 当前阶段：TOPIC_CONTRACT_BLOCKED\n\nblocked: true\n${fields}\n\n- ${topicState().reason}\n- 修正候选、筛选回执或最终选题的非法状态后重跑；不得进入②。`);
   else if (next.id === '②' && scriptState().reason.includes('WAITING_FOR_JEFFREY_INTERVIEW')) console.log(`# 当前阶段：WAITING_FOR_JEFFREY_INTERVIEW\n\nplanned_manual_gate: true\nblocked: false\n${fields}\n\n- ${scriptState().reason}\n- 一次只问一个能改变观点或结构的问题；采访完成后先交大纲。`);
   else if (next.id === '②' && scriptState().reason.includes('WAITING_FOR_JEFFREY_OUTLINE_APPROVAL')) console.log(`# 当前阶段：WAITING_FOR_JEFFREY_OUTLINE_APPROVAL\n\nplanned_manual_gate: true\nblocked: false\n${fields}\n\n- ${scriptState().reason}\n- 未确认前不得写全文或锁定前三秒钩子。`);
@@ -1065,6 +1071,7 @@ if (next) {
   else if (next.skill === 'codex-direct-production') console.log(`HANDOFF_TO_CODEX episode=${basename(episodeDir)} executor=codex-direct-production`);
   else if (next.id === '①' && topicState().reason.includes('TOPIC_RESCAN_REQUIRED')) console.log('TOPIC_RESCAN_REQUIRED planned_iteration=true blocked=false');
   else if (next.id === '①' && topicState().reason.includes('WAITING_FOR_JEFFREY_EMOTION_SELECTION')) console.log('WAITING_FOR_JEFFREY_EMOTION_SELECTION planned_manual_gate=true blocked=false');
+  else if (next.id === '①' && topicState().awaitingSelection) console.log('AWAITING_TOPIC_SELECTION planned_iteration=true blocked=false');
   else if (next.id === '①' && topicState().reason.includes('TOPIC_CONTRACT_BLOCKED')) console.log('TOPIC_CONTRACT_BLOCKED blocked=true');
   else if (next.id === '②' && scriptState().reason.includes('WAITING_FOR_JEFFREY_INTERVIEW')) console.log('WAITING_FOR_JEFFREY_INTERVIEW planned_manual_gate=true blocked=false');
   else if (next.id === '②' && scriptState().reason.includes('WAITING_FOR_JEFFREY_OUTLINE_APPROVAL')) console.log('WAITING_FOR_JEFFREY_OUTLINE_APPROVAL planned_manual_gate=true blocked=false');

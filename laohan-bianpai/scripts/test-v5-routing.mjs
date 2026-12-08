@@ -163,18 +163,42 @@ try {
   staysInTopic(noResearch);
   assert.match(topicStatus(), /- \[ \] ①选题决策 .*①必须同时有非空 00-选题\.md 与 00-选题\.json/);
 
-  // 合法短名单但没有最终题：真实业务原因是等待唯一定题（阻断文本里的②不算进入②）
+  // 合法短名单但没有最终题：校验器固定首行 AWAITING_TOPIC_SELECTION 表示等待正式定题，属于计划内①继续；不是合同违约，也不带②的自动跨段标志
   writeResearchFixture(contentGateEpisode, testRoot);
   const noFinalTopic = topicNext();
-  assert.match(noFinalTopic, /^# 当前阶段：TOPIC_CONTRACT_BLOCKED/m);
-  assert.match(noFinalTopic, /TOPIC_CONTRACT_BLOCKED：AWAITING_TOPIC_SELECTION topic contract: 短名单审查不是正式①完成；必须有唯一AUTO_SELECTED及最终选题/);
+  assert.match(noFinalTopic, /^# 当前阶段：AWAITING_TOPIC_SELECTION$/m);
+  assert.match(noFinalTopic, /^planned_iteration: true$/m);
+  assert.match(noFinalTopic, /^blocked: false$/m);
+  assert.match(noFinalTopic, /^- AWAITING_TOPIC_SELECTION topic contract: 短名单审查不是正式①完成；必须有唯一AUTO_SELECTED及最终选题$/m);
   staysInTopic(noFinalTopic);
-  assert.doesNotMatch(noFinalTopic, /AUTO_CONTINUE_REQUIRED|TOPIC_RESCAN_REQUIRED/);
-  assert.match(topicStatus(), /- \[ \] ①选题决策 .*AWAITING_TOPIC_SELECTION topic contract: 短名单审查不是正式①完成/);
+  assert.doesNotMatch(noFinalTopic, /AUTO_CONTINUE|TOPIC_RESCAN|TOPIC_CONTRACT_BLOCKED|BLOCKED/);
+  const awaitingStatus = topicStatus();
+  assert.match(awaitingStatus, /^- \[ \] ①选题决策 .* · AWAITING_TOPIC_SELECTION topic contract: 短名单审查不是正式①完成；必须有唯一AUTO_SELECTED及最终选题$/m);
+  assert.match(awaitingStatus, /^AWAITING_TOPIC_SELECTION planned_iteration=true blocked=false$/m);
+  assert.match(awaitingStatus, /当前唯一下一步：①选题决策/);
+  assert.doesNotMatch(awaitingStatus, /AUTO_CONTINUE|TOPIC_RESCAN|TOPIC_CONTRACT_BLOCKED/);
+  // 计划内等待仍不是①完成：check --require final 继续非零，不放行
+  const awaitingCheck = runEpisode(contentGateEpisode, 'check', '--require', 'final');
+  assert.notEqual(awaitingCheck.status, 0);
+  assert.match(awaitingCheck.stdout + awaitingCheck.stderr, /^FAIL /m);
+
+  // 冒充反例一：先写了最终选题文件却没有唯一 AUTO_SELECTED，定题链路不完整；仍是硬阻断，不算计划内等待，更不写稿
+  json(topicPath, {schema_version: 4, selected_candidate_id: 'C1'});
+  const prematureTopic = topicNext();
+  assert.match(prematureTopic, /^# 当前阶段：TOPIC_CONTRACT_BLOCKED/m);
+  assert.match(prematureTopic, /^blocked: true$/m);
+  assert.match(prematureTopic, /TOPIC_CONTRACT_BLOCKED：BLOCKED topic contract: 存在最终选题但没有AUTO_SELECTED候选，定题链路不完整/);
+  staysInTopic(prematureTopic);
+  assert.doesNotMatch(prematureTopic, /^# 当前阶段：AWAITING_TOPIC_SELECTION/m);
+  assert.doesNotMatch(prematureTopic, /planned_iteration: true/);
+  assert.match(topicStatus(), /^TOPIC_CONTRACT_BLOCKED blocked=true$/m);
+  rmSync(topicPath);
 
   // 真正的合同违约：候选缺假阳性过滤，必须因该原因被挡在①
   const malformedFixture = writeResearchFixture(contentGateEpisode, testRoot);
   delete malformedFixture.candidates.candidates[0].false_positive_filter;
+  // 冒充反例二：坏档同时把校验器标志整行写进任意 reason，不得因此取得计划内状态
+  malformedFixture.candidates.screening_summary.longlist[0].reason = 'AWAITING_TOPIC_SELECTION topic contract: 短名单审查不是正式①完成；必须有唯一AUTO_SELECTED及最终选题';
   json(candidatesPath, malformedFixture.candidates);
   rebindCandidates();
   const malformedInitial = topicNext();
