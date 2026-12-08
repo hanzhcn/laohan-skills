@@ -12,17 +12,28 @@
 
 用法：
   python3 shipinhao-yuanbao.py login                 # 首次登录采集（弹浏览器扫码）
-  python3 shipinhao-yuanbao.py "分享文本或链接"        # 下载（落 ~/Downloads）
   python3 shipinhao-yuanbao.py status                # 凭证状态（本地存在性）
+  python3 shipinhao-yuanbao.py resolve "分享文本或链接"   # 只取地址并检查，不下载、不写文件
+  python3 shipinhao-yuanbao.py "分享文本或链接" --allow-host <视频主机>
+                                                    # 下载（落 ~/Downloads）；视频主机须显式许可
+  python3 shipinhao-yuanbao.py check-url <url> [--resolve]  # 纯解析检查（加 --resolve 只做解析）
+
+防御边界（2026-12-08）：
+  · 只向两个固定 https 接口主机发请求：TLS 主机校验、不跟重定向、不继承环境/系统代理。
+  · 站点返回的视频地址：仅 https、443、DNS 主机名，且全部解析结果为公网地址才可能下载；
+    主机未获显式许可（--allow-host 或 SHIPINHAO_MEDIA_HOSTS）时默认不下载，退出码 3。
 
 依赖：python3 + playwright(login 用；download 仅标准库)。
   pip3 install playwright && playwright install chromium
 
 注意：接口为逆向元宝/视频号行为，随时可能失效（已知：Step2 合法返回 201）。
 """
+import ipaddress
 import json
 import os
 import re
+import socket
+import ssl
 import sys
 import time
 import urllib.error
@@ -38,6 +49,10 @@ YUANBAO_PARSE = "https://yuanbao.tencent.com/api/weixin/get_parse_result"
 FEED_API = "https://channels.weixin.qq.com/finder-preview/api/feed/get_feed_info"
 LOGIN_URL = "https://yuanbao.tencent.com/"
 LOGIN_TIMEOUT_S = 300
+# 固定接口主机（既有实际域，来自本脚本 2026-10-21/10-27 的实测链路；未在 2026-12-08 联网复测）
+API_HOSTS = ("yuanbao.tencent.com", "channels.weixin.qq.com")
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")
+_HOST_RE = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
 
 
 def cred_ok(cred) -> bool:
@@ -133,32 +148,130 @@ def cmd_login() -> int:
     return 0
 
 
-def post_json(url: str, body: dict, headers: dict) -> dict:
-    data = json.dumps(body).encode()
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            raw = resp.read().decode()
-    except urllib.error.HTTPError as e:
-        raise ApiHttpError(e.code) from None
-    return json.loads(raw) if raw.strip() else {}
-
-
 class ApiHttpError(Exception):
     def __init__(self, code: int):
         self.code = code
 
 
+class UrlRefused(Exception):
+    """目标地址未通过防御检查；消息可直接给用户看。"""
+
+
+class RefusedRedirect(Exception):
+    pass
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """任何重定向都不跟：重定向目标无法在原许可内核实。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RefusedRedirect(f"HTTP {code} → {newurl[:120]}")
+
+
+def _build_opener():
+    od = urllib.request.OpenerDirector()
+    for handler in (
+            urllib.request.ProxyHandler({}),  # 不继承环境/系统代理
+            urllib.request.HTTPSHandler(context=ssl.create_default_context()),  # 普通 TLS 主机校验
+            urllib.request.HTTPDefaultErrorHandler(),
+            _NoRedirect(),
+            urllib.request.HTTPErrorProcessor(),
+            urllib.request.UnknownHandler()):
+        od.add_handler(handler)
+    return od
+
+
+OPENER = _build_opener()
+
+
+def parse_https_url(url) -> str:
+    """纯解析（不联网）：只放行 https、DNS 主机名、无 userinfo、443 端口；返回小写主机名。"""
+    if (not isinstance(url, str) or not url
+            or any(ch.isspace() or ord(ch) < 32 or ch == "\\" for ch in url)):
+        raise UrlRefused("地址为空或含空白、控制字符、反斜杠")
+    try:
+        u = urllib.parse.urlsplit(url)
+        port = u.port
+    except ValueError:
+        raise UrlRefused("地址无法解析") from None
+    if u.scheme.lower() != "https":
+        raise UrlRefused("只允许 https")
+    if u.username is not None or u.password is not None:
+        raise UrlRefused("不接受带用户名密码的地址")
+    if port not in (None, 443):
+        raise UrlRefused("只允许 443 端口")
+    host = (u.hostname or "").rstrip(".").lower()
+    if not host or not _HOST_RE.fullmatch(host) or ".." in host:
+        raise UrlRefused("主机名缺失或格式非法")
+    if re.fullmatch(r"[0-9.]+", host):
+        raise UrlRefused("不接受 IP 字面量主机")
+    return host
+
+
+def assert_public_host(host: str, resolver=None) -> list:
+    """解析主机并要求全部结果为公网单播地址；解析失败即拒绝。只解析，不连接。"""
+    resolver = resolver or socket.getaddrinfo
+    try:
+        infos = resolver(host, 443, type=socket.SOCK_STREAM)
+    except (socket.gaierror, OSError, UnicodeError, ValueError):
+        raise UrlRefused(f"主机解析失败：{host}") from None
+    addrs = sorted({str(info[4][0]).split("%", 1)[0] for info in infos})
+    if not addrs:
+        raise UrlRefused(f"主机无解析结果：{host}")
+    for text in addrs:
+        try:
+            ip = ipaddress.ip_address(text)
+        except ValueError:
+            raise UrlRefused(f"解析结果不是地址：{text}") from None
+        embedded = [ip] + [e for e in (getattr(ip, "ipv4_mapped", None),
+                                      getattr(ip, "sixtofour", None),
+                                      getattr(ip, "teredo", None)) if e]
+        for a in embedded:
+            if (not a.is_global or a.is_multicast or a.is_reserved
+                    or a.is_unspecified or (a.version == 4 and a in _CGNAT)):
+                raise UrlRefused(f"解析到非公网地址 {text}，不访问")
+    return addrs
+
+
+def host_allowed(host: str, allow) -> bool:
+    """显式许可：精确主机或其父域（`*.example.com` 与 `example.com` 同义）。"""
+    for item in allow:
+        item = str(item).strip().lower().lstrip("*.").rstrip(".")
+        if item and (host == item or host.endswith("." + item)):
+            return True
+    return False
+
+
+def post_json(url: str, body: dict, headers: str) -> dict:
+    """只向固定接口主机发 POST：https、TLS 主机校验、公网解析、不跟重定向。"""
+    host = parse_https_url(url)
+    if host not in API_HOSTS:
+        raise UrlRefused(f"接口主机不在固定清单内：{host}")
+    assert_public_host(host)
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with OPENER.open(req, timeout=60) as resp:
+            raw = resp.read().decode()
+    except urllib.error.HTTPError as e:
+        raise ApiHttpError(e.code) from None
+    except RefusedRedirect as e:
+        raise UrlRefused(f"接口返回重定向，已拒绝：{e}") from None
+    return json.loads(raw) if raw.strip() else {}
+
+
 def extract_share_url(text: str) -> str:
-    m = re.search(r"https?://[^\s\"'<>,，。；！？]+", text)  # 剔除中英尾部标点
-    if not m:
-        print("✗ 未识别到视频号分享链接")
-        sys.exit(1)
-    url = m.group(0)
-    if not re.search(r"weixin\.qq\.com|channels\.weixin", url):
-        print(f"✗ 链接域名不像视频号分享（{url[:60]}）")
-        sys.exit(1)
-    return url
+    """只认 weixin.qq.com 及其子域下的分享链接（链接只作接口参数，本脚本不访问它）。"""
+    for m in re.finditer(r"https?://[^\s\"'<>,，。；！？]+", text):  # 剔除中英尾部标点
+        url = m.group(0)
+        try:
+            host = (urllib.parse.urlsplit(url).hostname or "").lower()
+        except ValueError:
+            continue
+        if host == "weixin.qq.com" or host.endswith(".weixin.qq.com"):
+            return url
+    print("✗ 未识别到视频号分享链接（须为 weixin.qq.com 域下的链接）")
+    sys.exit(1)
 
 
 def sanitize_filename(name: str) -> str:
@@ -167,11 +280,12 @@ def sanitize_filename(name: str) -> str:
     return out.encode("utf-8")[:200].decode("utf-8", errors="ignore")
 
 
-def cmd_download(share_text: str) -> int:
+def resolve_media(share_text: str):
+    """元宝→视频号两个固定接口，返回 (video_url, description, eid)；失败返回 None。不写文件。"""
     cred = load_cred()
     if not cred:
         print("✗ 凭证缺失/过期。运行: python3 %s login" % sys.argv[0])
-        return 1
+        return None
     share_url = extract_share_url(share_text)
     h1 = {
         "Accept": "application/json, text/plain, */*",
@@ -184,24 +298,27 @@ def cmd_download(share_text: str) -> int:
     }
     try:
         r1 = post_json(YUANBAO_PARSE, {"type": "video_channel_url", "url": share_url, "scene": 1}, h1)
+    except UrlRefused as e:
+        print(f"✗ 接口地址未通过防御检查，未发请求：{e}")
+        return None
     except ApiHttpError as e:
         if e.code in (401, 403):
             print("✗ 凭证过期（HTTP %d）。重跑 login。" % e.code)
-            return 1
+            return None
         print(f"✗ 元宝接口异常（HTTP {e.code}），接口可能变更")
-        return 1
+        return None
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
         print("✗ 元宝接口网络/响应异常，稍后重试或检查接口变更")
-        return 1
+        return None
     playable = (r1.get("data") or {}).get("playable_url")
     if not playable:
         print("✗ 元宝未返回 playable_url（视频可能被删/限流，接口可能变更）")
-        return 1
+        return None
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(playable).query))
     token, eid = q.get("token"), q.get("eid")
     if not (token and eid):
         print("✗ playable_url 缺 token/eid 参数")
-        return 1
+        return None
 
     _rid = str(int(time.time() * 1000))
     feed_url = FEED_API + "?_rid=" + _rid + "&_pageUrl=" + urllib.parse.quote(
@@ -218,17 +335,69 @@ def cmd_download(share_text: str) -> int:
     }
     try:
         r2 = post_json(feed_url, {"baseReq": {"generalToken": token}, "exportId": eid}, h2)
+    except UrlRefused as e:
+        print(f"✗ 接口地址未通过防御检查，未发请求：{e}")
+        return None
     except (ApiHttpError, urllib.error.URLError, TimeoutError, json.JSONDecodeError):
         print("✗ feed 接口异常（201 是合法状态码，此异常为真失败）")
-        return 1
+        return None
     info = (r2.get("data") or {}).get("feedInfo") or r2.get("data") or {}
     video = ((info.get("h264VideoInfo") or {}).get("videoUrl")
              or (info.get("h265VideoInfo") or {}).get("videoUrl")
              or info.get("videoUrl"))
     if not video:
         print("✗ feed 未返回视频地址（接口可能变更）")
+        return None
+    return video, (info.get("description") or eid), eid
+
+
+def open_media(video: str):
+    """下载的实际连接入口：通过检查的同一个地址才交给 opener，不跟重定向。"""
+    assert_public_host(parse_https_url(video))
+    req = urllib.request.Request(video, headers={"User-Agent": UA})
+    return OPENER.open(req, timeout=300)
+
+
+def _drop(part: str) -> None:
+    if os.path.exists(part):
+        os.remove(part)
+
+
+def cmd_resolve(share_text: str) -> int:
+    """无副作用入口：只调固定接口并报告视频地址与检查结论，不下载、不写文件。"""
+    got = resolve_media(share_text)
+    if got is None:
         return 1
-    desc = info.get("description") or eid
+    video, desc, _eid = got
+    try:
+        host = parse_https_url(video)
+        addrs = assert_public_host(host)
+    except UrlRefused as e:
+        print(f"✗ 站点返回的视频地址未通过检查：{e}")
+        return 1
+    print(f"✓ 描述：{str(desc)[:80]}")
+    print(f"✓ 视频主机：{host}（公网解析 {', '.join(addrs[:4])}）——未下载")
+    print(f'  确认可信后下载：python3 {sys.argv[0]} "<分享文本>" --allow-host {host}')
+    return 0
+
+
+def cmd_download(share_text: str, allow: list) -> int:
+    got = resolve_media(share_text)
+    if got is None:
+        return 1
+    video, desc, eid = got
+    try:
+        host = parse_https_url(video)
+        addrs = assert_public_host(host)
+    except UrlRefused as e:
+        print(f"✗ 站点返回的视频地址未通过检查，未下载：{e}")
+        return 1
+    if not host_allowed(host, allow):
+        print(f"⚠ 已取到视频地址但未下载：主机 {host} 不在本次许可内"
+              f"（公网解析 {', '.join(addrs[:3])}）")
+        print(f"  确认该主机可信后重跑并加 --allow-host {host}"
+              "（或设 SHIPINHAO_MEDIA_HOSTS），否则按 references/other-platforms.md 的手工流程获取")
+        return 3
 
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
     base = sanitize_filename(str(desc)) + f"_{eid[-8:]}"
@@ -236,27 +405,33 @@ def cmd_download(share_text: str) -> int:
     part = out + ".part"
     print(f"下载中 → {out}")
     try:
-        req = urllib.request.Request(video, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=300) as resp, open(part, "wb") as f:
+        with open_media(video) as resp, open(part, "wb") as f:
             ctype = resp.headers.get("Content-Type", "")
             if "text/html" in ctype.lower():
                 print("✗ 返回的是 HTML 页面不是视频（链接被拦截/过期）")
+                _drop(part)
                 return 1
             while True:
                 chunk = resp.read(1 << 20)
                 if not chunk:
                     break
                 f.write(chunk)
+    except UrlRefused as e:
+        print(f"✗ 站点返回的视频地址未通过检查，未下载：{e}")
+        _drop(part)
+        return 1
+    except RefusedRedirect as e:
+        print(f"✗ 视频地址返回重定向，已拒绝：{e}")
+        _drop(part)
+        return 1
     except (urllib.error.URLError, TimeoutError) as e:
         print(f"✗ 下载失败（{type(e).__name__}），CDN 链接可能过期，重跑一次")
-        if os.path.exists(part):
-            os.remove(part)
+        _drop(part)
         return 1
     size = os.path.getsize(part) if os.path.exists(part) else 0
     if size < 10240:  # <10KB 视为异常（正常视频远大于此）
         print(f"✗ 下载内容过小（{size}B），疑似拦截页/坏数据，已丢弃")
-        if os.path.exists(part):
-            os.remove(part)
+        _drop(part)
         return 1
     if os.path.exists(out):
         print(f"⚠ 已有同名文件，保留旧文件：{out}（本次存 {base}_new.mp4）")
@@ -266,8 +441,36 @@ def cmd_download(share_text: str) -> int:
     return 0
 
 
+def cmd_check_url(argv: list) -> int:
+    """纯解析入口：不加 --resolve 时零网络、零文件写入。"""
+    do_resolve = "--resolve" in argv
+    urls = [a for a in argv if a != "--resolve"]
+    if len(urls) != 1:
+        print("用法: python3 %s check-url <url> [--resolve]" % sys.argv[0])
+        return 2
+    try:
+        host = parse_https_url(urls[0])
+        addrs = assert_public_host(host) if do_resolve else None
+    except UrlRefused as e:
+        print(f"REFUSED {e}")
+        return 1
+    print(f"OK host={host}" + (f" addrs={','.join(addrs)}" if addrs else "（未解析；加 --resolve 只做解析检查）"))
+    return 0
+
+
 def main() -> int:
     args = sys.argv[1:]
+    allow = [x for x in os.environ.get("SHIPINHAO_MEDIA_HOSTS", "").split(",") if x.strip()]
+    rest = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--allow-host" and i + 1 < len(args):
+            allow.append(args[i + 1])
+            i += 2
+            continue
+        rest.append(args[i])
+        i += 1
+    args = rest
     if not args or args[0] in ("-h", "--help"):
         print(__doc__)
         return 0
@@ -275,7 +478,11 @@ def main() -> int:
         return cmd_login()
     if args[0] == "status":
         return cmd_status()
-    return cmd_download(" ".join(args))
+    if args[0] == "resolve":
+        return cmd_resolve(" ".join(args[1:]))
+    if args[0] == "check-url":
+        return cmd_check_url(args[1:])
+    return cmd_download(" ".join(args), allow)
 
 
 if __name__ == "__main__":

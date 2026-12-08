@@ -1,6 +1,6 @@
 ---
 name: laohan-yunying
-version: "1.3.2"
+version: "1.3.3"
 description: 抖音数据与评论编排器。读取 Jeffrey 手动发布后登记的作品记录，回收作品数据和评论洞察，并把真实数据交给 cheat-on-content 复盘。Use when 用户说抓作品数据、复盘评论、登记手动发布结果、进入⑬数据或⑭评论。
 ---
 
@@ -75,9 +75,9 @@ Motion独立工程的两平台观察使用视频项目真实入口：`python3 mo
 
 ### 4. 评论与复盘交接
 
-旧 `comments --input` SQLite桥接同样退役。本人抖音评论的现役采集入口见视频项目 `scripts/fetch-douyin-comments.mjs`；它使用TikHub，须按既有费用/凭据授权显式调用，不因本skill触发付费。原始输出按下方comments合同归一后再交复盘；不得抓取被对标者评论替代本人视频，也不得自动回复。
+旧 `comments --input` SQLite桥接同样退役。本人抖音评论的现役授权采集入口是视频项目 `scripts/fetch-douyin-comments.mjs`；它使用TikHub，须按既有费用/凭据授权显式调用，不因本skill触发付费。它直接写出的 `14-评论/comments.jsonl` 是**原始行**（`cid`/`text`/`digg_count`/`create_time`/`ip_label`/`reply_count`/`user`），不是下方comments合同的记录，也过不了⑭门禁：脚本跑完先把原始行原样改名归档为 `14-评论/comments-tikhub-raw.jsonl`（已存在则加采集时间后缀），原始响应 `comments-raw.json` 不动，再由归档的原始行生成规范化 `comments.jsonl`。脚本每次运行都会覆盖 `comments.jsonl`，运行前若该文件已是未归档的规范化记录，先另存再跑。不得抓取被对标者评论替代本人视频，也不得自动回复。
 
-首选 `douyin-session` 抓取高赞评论；Cookie 失效时引导用户重新登录，失败后让用户粘贴高赞评论。评论可用时写 `14-评论/comments.jsonl`，每行固定为 `{"platform":"douyin","aweme_id":"<id>","captured_at":"ISO-8601","source":"douyin-session|manual","text":"评论正文","likes":0}`；不可用时仍写洞察文件并说明原因。
+评论可用时写 `14-评论/comments.jsonl`，每行固定为 `{"platform":"douyin","aweme_id":"<id>","captured_at":"ISO-8601","source":"tikhub|manual","text":"评论正文","likes":0}`。来源只有两种新写法：`tikhub`（上述脚本的授权结果，`text` 取原始 `text`、`likes` 取 `digg_count`，`aweme_id` 取本期 publish-record 的值，`captured_at` 写本次采集时间，空正文行丢弃并记数）和 `manual`（Jeffrey 粘贴的高赞评论）。已有 `source: "douyin-session"` 的历史记录照常读取，不重写、不冒充本期新采集，也不再作为本 skill 的首选采集入口。不可用时仍写洞察文件并说明原因。
 
 写 `14-评论/insights.md`，首行必须为 `评论数据状态: AVAILABLE` 或 `评论数据状态: UNAVAILABLE`。UNAVAILABLE 时第二行必须是 `失败原因: <具体原因>`；之后记录抓取时间、来源、代表评论、3—5 个主题、选题信号与待验证假设。
 
@@ -91,7 +91,7 @@ T+N 数据和评论齐备后，调用上游 `cheat-retro`。它写 prediction �
 |---|---|---|---|
 | aweme_id | 自行查询本人账号作品列表（opencli douyin videos / 创作者中心） | Jeffrey 提供 ID | BLOCKED |
 | 数据 | 自行查询创作者中心（opencli / huashu-chrome，标 creator-center-auto） | Jeffrey 提供创作者中心数字 | BLOCKED |
-| 评论 | douyin-session 自动抓取 | Jeffrey 粘贴高赞评论 | 标记 UNAVAILABLE |
+| 评论 | 视频项目 `scripts/fetch-douyin-comments.mjs`（TikHub，须显式授权；`source=tikhub`） | 未获授权或采集失败：Jeffrey 粘贴高赞评论（`source=manual`） | 标记 UNAVAILABLE |
 
 ## 反模式
 
