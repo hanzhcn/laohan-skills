@@ -15,7 +15,7 @@
 
 | Provider | API 主机 | 媒体主机 | 依据 |
 |---|---|---|---|
-| Pexels | api.pexels.com | player.vimeo.com | https://www.pexels.com/api/documentation/ 的 video_files.link 旧样例 |
+| Pexels | api.pexels.com | videos.pexels.com、player.vimeo.com | [Pexels API 的 video_files.link 旧示例](https://www.pexels.com/api/documentation/)、[Remotion 的 Pexels CDN 示例](https://www.remotion.dev/docs/miscellaneous/pexels) |
 | Pixabay | pixabay.com | cdn.pixabay.com | https://pixabay.com/api/docs/ 的视频响应样例 |
 | Coverr | api.coverr.co | storage.coverr.co | https://coverr.co/api/docs/videos/ 的 mp4_download 样例 |
 

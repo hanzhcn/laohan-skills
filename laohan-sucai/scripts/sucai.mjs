@@ -85,7 +85,7 @@ const providers = {
  * API 主机是本脚本拼出的固定地址；媒体地址来自 provider 响应，每次（含重定向的每一跳）都按同一张表复核。
  * 没有上游依据的主机不默认放行：具名失败，改用本地素材或 `download --file` 手动文件。 */
 const REMOTE_HOSTS = {
-  pexels: {api: ['api.pexels.com'], media: ['player.vimeo.com']},
+  pexels: {api: ['api.pexels.com'], media: ['videos.pexels.com', 'player.vimeo.com']},
   pixabay: {api: ['pixabay.com'], media: ['cdn.pixabay.com']},
   coverr: {api: ['api.coverr.co'], media: ['storage.coverr.co']},
 };
@@ -425,7 +425,8 @@ const streamRemoteToFile = async (candidate, destination) => {
 /* 清单锁只包住「读清单 → 改 → 原子写」；取回、探测、抽帧都在锁外。
  * 持有者进程已退出即视为残留锁并自动清理，不会成为永久卡点。
  * 拆锁权由 .break 文件互斥，避免两个等待者同时拆同一把锁。 */
-const LOCK_WAIT_MS = Number(process.env.SUCAI_LOCK_WAIT_MS || 15000);
+const configuredLockWait = Number(process.env.SUCAI_LOCK_WAIT_MS);
+const LOCK_WAIT_MS = Number.isFinite(configuredLockWait) && configuredLockWait > 0 ? configuredLockWait : 15000;
 const BREAK_STALE_MS = 10000;
 const processAlive = (pid) => {
   try {
@@ -486,6 +487,12 @@ const withManifestLock = async (materialFile, critical) => {
 const createSearchManifest = async () => {
   const sourceFile = required('--source');
   const out = required('--out');
+  const materialFile = join(out, '素材清单.json');
+  const previous = existsSync(materialFile) ? readFileSync(materialFile) : null;
+  if (previous && loadMaterial(JSON.parse(previous)).items.some((item) =>
+    item.selected_candidate_id || item.candidates?.some((candidate) => candidate.verified_at || candidate.visual_verdict === 'pass'))) {
+    throw new Error('素材清单已有视觉复核结果。继续使用这份清单，或用独立 --out 重新搜索。');
+  }
   const perProvider = Number(option('--per-provider', '4'));
   const projectLibrary = join(process.cwd(), '本地素材库');
   const localLibrary = option('--local-library', process.env.LAOHAN_LOCAL_BROLL_DIR || (existsSync(projectLibrary) ? projectLibrary : null));
@@ -545,8 +552,12 @@ const createSearchManifest = async () => {
       provider_errors,
     });
   }
-  await withManifestLock(join(out, '素材清单.json'), () => {
-    writeJson(join(out, '素材清单.json'), manifest);
+  await withManifestLock(materialFile, () => {
+    const current = existsSync(materialFile) ? readFileSync(materialFile) : null;
+    if (current ? !previous || !current.equals(previous) : previous) {
+      throw new Error('搜索期间素材清单已更新。保留现有结果，请核对清单后重试。');
+    }
+    writeJson(materialFile, manifest);
     writeAtomic(join(out, '素材清单.md'), renderMarkdown(manifest));
     writeAtomic(join(out, '_credits.md'), renderCredits(manifest));
   });
@@ -590,7 +601,8 @@ const download = async () => {
   const beat = required('--beat');
   const candidateId = required('--candidate');
   const manualFile = option('--file');
-  const out = option('--out', dirname(materialFile));
+  const manifestDir = dirname(materialFile);
+  const out = option('--out', manifestDir);
   if (manualFile && !existsSync(resolve(manualFile))) throw new Error('--file 文件不存在');
   const initialCandidate = loadMaterial(readJson(materialFile)).items.find((entry) => entry.beat_id === beat)
     ?.candidates.find((entry) => entry.candidate_id === candidateId);
@@ -640,20 +652,32 @@ const download = async () => {
       if (safeName(beat + '_' + candidate.provider + '_' + candidate.asset_id) !== base) throw new Error('素材清单已变化，候选命名不一致：' + candidateId);
       const first = !candidate.sha256;
       if (!outcome.failure && candidate.sha256 && candidate.sha256 !== outcome.sha256) outcome = {failure: '候选已登记其他内容的摘要，拒绝替换：' + candidateId};
+      let createdFile = false;
+      let createdThumb = false;
+      const rollBackPublish = () => {
+        if (createdThumb) unlinkSync(thumbnail);
+        if (createdFile) unlinkSync(target);
+      };
       if (!outcome.failure) {
         try {
           mkdirSync(filesDir, {recursive: true});
-          const created = publishFile(stagedFile, target, outcome.sha256);
+          createdFile = publishFile(stagedFile, target, outcome.sha256);
           mkdirSync(thumbsDir, {recursive: true});
-          if (created) renameSync(stagedThumb, thumbnail);
-          else if (!existsSync(thumbnail)) linkSync(stagedThumb, thumbnail);
+          if (createdFile || !existsSync(thumbnail)) {
+            createdThumb = publishFile(stagedThumb, thumbnail, sha256(stagedThumb));
+          } else if (candidate.thumb_sha256 && sha256(thumbnail) !== candidate.thumb_sha256) {
+            throw new Error('已有缩略图与本次候选记录不符，拒绝重用');
+          }
         } catch (error) {
+          rollBackPublish();
+          createdFile = false;
+          createdThumb = false;
           outcome = {failure: firstLine(error)};
         }
       }
       if (outcome.failure) {
         /* 失败只留失败证据：不改 visual_verdict、verified_at 和选中结果；已发布文件完好时清单原样保留。 */
-        const recorded = candidate.local_path ? join(out, candidate.local_path) : null;
+        const recorded = candidate.local_path ? resolve(manifestDir, candidate.local_path) : null;
         const intact = Boolean(recorded && candidate.sha256 && existsSync(recorded) && sha256(recorded) === candidate.sha256);
         if (!intact) {
           if (!candidate.sha256) candidate.download_status = 'download_failed';
@@ -662,8 +686,8 @@ const download = async () => {
         }
         if (recorded && !existsSync(recorded)) note = '；已登记文件缺失：' + candidate.local_path;
       } else {
-        candidate.local_path = relative(out, target);
-        candidate.thumb_path = relative(out, thumbnail);
+        candidate.local_path = relative(manifestDir, target);
+        candidate.thumb_path = relative(manifestDir, thumbnail);
         candidate.sha256 = outcome.sha256;
         candidate.thumb_sha256 = sha256(thumbnail);
         candidate.width = outcome.width;
@@ -681,8 +705,13 @@ const download = async () => {
           item.status = item.selected_candidate_id ? 'visually_verified' : 'candidate_unverified';
         }
       }
-      writeJson(materialFile, manifest);
-      writeAtomic(join(out, '素材清单.md'), renderMarkdown(manifest));
+      try {
+        writeJson(materialFile, manifest);
+      } catch (error) {
+        rollBackPublish();
+        throw error;
+      }
+      writeAtomic(join(manifestDir, '素材清单.md'), renderMarkdown(manifest));
     });
   } finally {
     rmSync(staging, {recursive: true, force: true});
@@ -706,11 +735,17 @@ const verify = (materialFile) => {
   const candidate = item?.candidates.find((entry) => entry.candidate_id === candidateId);
   if (!candidate || !candidate.local_path || !candidate.thumb_path) throw new Error('候选尚未下载并抽帧');
   const base = dirname(materialFile);
-  if (!existsSync(join(base, candidate.local_path)) || !existsSync(join(base, candidate.thumb_path))) {
+  if (!existsSync(resolve(base, candidate.local_path)) || !existsSync(resolve(base, candidate.thumb_path))) {
     throw new Error('候选文件或缩略图不存在，不能确认视觉复核');
   }
-  candidate.sha256 = sha256(join(base, candidate.local_path));
-  candidate.thumb_sha256 = sha256(join(base, candidate.thumb_path));
+  const videoDigest = sha256(resolve(base, candidate.local_path));
+  const thumbnailDigest = sha256(resolve(base, candidate.thumb_path));
+  if ((candidate.sha256 && candidate.sha256 !== videoDigest)
+      || (candidate.thumb_sha256 && candidate.thumb_sha256 !== thumbnailDigest)) {
+    throw new Error('候选视频或缩略图与下载记录不一致，请核原文件或换候选。');
+  }
+  candidate.sha256 = videoDigest;
+  candidate.thumb_sha256 = thumbnailDigest;
   candidate.visual_verdict = verdict;
   candidate.visual_reason = reason;
   candidate.verified_at = now();
@@ -719,7 +754,8 @@ const verify = (materialFile) => {
     item.status = 'visually_verified';
   } else {
     if (item.selected_candidate_id === candidateId) item.selected_candidate_id = null;
-    item.status = item.candidates.some((entry) => entry.visual_verdict === 'unreviewed')
+    if (item.selected_candidate_id) item.status = 'visually_verified';
+    else item.status = item.candidates.some((entry) => entry.visual_verdict === 'unreviewed')
       ? 'candidate_unverified'
       : 'no_approved_candidate';
   }
