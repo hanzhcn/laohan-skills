@@ -2,6 +2,10 @@
 
 ## 当前任务
 
+### SKILLS-SWEEP-20261208-PUB-ASR-IMPLEMENT — laohan-xiazai 本机离线转写入口修复候选已交付
+
+owner/writer=隔离树唯一GLM写者；分支 task/skills-sweep-local-transcript-20261208，起点 `00ac77db33075475422c1875e94084fe2a246258`，候选提交与实跑证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/DONE.md`。只改 `laohan-xiazai/SKILL.md`、`laohan-xiazai/references/media-tools.md` 与本登记：快速路由加场景 0 本机离线转写；模型显式路径优先、否则只认正式具名 `.bin`，不取泛 glob 或 `for-tests-*`；先提 16k 单声道 WAV；语言用两位代码、未指定显式 `auto`；以产物正文和音量/静音证据为准，退出 0 不算成功。同一合成片 en、auto 两正例实跑含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均如实报缺或被规则拦下。版本号未升，CHANGELOG 不在写权。未做：集成、非 GLM 家族结果审、集成后新会话首次触发、全文准确提升。外部平台、对标 MLX、精确时间戳与安装副本未动。
+
 ### TBDUB-CACHE-CAPACITY-20261107 — 声音入口说明同步中
 
 owner/writer=当前Codex root；main，起点876ed0c40600d6d4e1fdea9580e19ac48d9cee07。本批仅laohan-yinse第7步及旧CLI例补齐当前kb78769正数容量预算和`--`分隔，不生成/训练/删除资产，不改接受或费用边界。真实launcher/synth的21项CPU正负例与模型/参考完整SHA已核。最终GLM完整材料覆盖本文件，1439.674s有效REVISE唯一HIGH在独立video缓存root；本技能文档无finding，已按不变CLI/声音源码独立裁决DOC_SCOPE_CLOSED，不以产品待修项阻塞Motion技能源集成。文档候选2cb0b1acf049a2573dbb97730886aa05e8fc67be；公共runtime仍PRODUCTION PENDING、由产品同任务继续，未冒声音新WAV/生产已验。视频官方锁检查614项changed0，无本文件锁条目，不抢Motion唯一锁writer。证据统一在laohanagent `docs/handoff/TBDUB_CAPACITY_IMPLEMENTATION_20261107/`及本仓DOC_SCOPE_RECEIPT；本段仅文档source闭环。
@@ -77,6 +81,8 @@ owner：Jeffrey / 当前Codex；main，起点93798dc0284b4e27cebd41593414163455f
 owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Documents/laohan-skills`，分支 main，起始候选 `fc6131be40cc41e5731c46b05a39325bbf40109d`。本批只补接续入口，业务内容保持；已验：reader --check PASS；本批精确提交/push 结果见执行回执；业务执行/安装/发布未验，无阻塞。下一步：收到具名 skill 任务后按 CLAUDE.md 业务合同执行。证据 `/tmp/pwf-devrules-conflict/fix_execution.md`。
 
 ## 近期流水
+
+**2026-12-08·SKILLS-SWEEP-20261208-PUB-ASR-IMPLEMENT laohan-xiazai 本机离线转写入口已交付候选。** 隔离树唯一 GLM 写者依 SKILLS-SWEEP-20261208 计划与独审（PASS_WITH_FINDINGS，采纳 1–3、5）做 SURGICAL_FIX，起点 `00ac77db`。只改 `laohan-xiazai/SKILL.md`（description 触发词、前置检查豁免、快速路由场景 0、按需读取一行）与 `references/media-tools.md`（新增「本机离线转写」六步，转文字表第 1 档限定为已同意外发，whisper-cli 行改为真实形态）。现装 ffmpeg 9.0.2 与 whisper-cli 在含空格路径实跑：en、auto 两正例 rc=0 且正文含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均被拦下或如实报缺。未升版本号（CHANGELOG 不在写权），未改安装副本、外部 ASR、对标 MLX 与精确时间戳路由，未 push；集成、非 GLM 家族结果审与新会话首次触发归原负责人。证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/`。
 
 **2026-12-05·XIAZAI-LINK-GUARD-20261205 laohan-xiazai 下载地址防线已补入。** Claude Code+GLM 窗口依 Jeffrey 常设「laohan Skill 使用中发现缺口即改」做 SURGICAL_FIX，按 DEV_RULES §4 低风险自验，未做独立复核。起因：Jeffrey 让下载某渠道页链接的安卓安装包，页面脚本显示地址由统计接口动态下发，接口两次（含按页面原样带公网 IP 字段的请求）都返回 `gopher://127.1:3000` 伪造的建仓请求而非安装包；按「先读返回值再抓」没有访问该链接，安装包未取得。只改 `laohan-xiazai/SKILL.md`「关键注意事项」一条与 CHANGELOG：外部站点或接口返回的下载地址先验协议与目标再抓，非 `http(s)` 或指向回环/内网的地址不访问、原样报告。改前针对性检查失败、改后通过；原有条文逐字未变、版本号未变，入口 5,370→5,548 字符；本仓登记表与视频工作流锁均不引用本 skill；两个宿主入口读回一致，新会话实际加载未在本会话复验。证据 `/Users/hanzhmacbookair/Documents/临时研究/E/hgs0025-cloudfront-20261205/`。未改脚本、路由顺序、授权或费用边界，未安装/打包/发布；Git 终态以实际回读为准。
 
