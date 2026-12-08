@@ -112,6 +112,28 @@ try {
   const promptManifestPath = join(testRoot, 'docs/固定提示词/manifest.json');
   json(promptManifestPath, promptManifest());
 
+  const commentEpisode = join(testRoot, 'episodes/comment-source');
+  json(join(commentEpisode, '00-编排/vendor-preflight.json'), {});
+  const commentPath = join(commentEpisode, '14-评论/comments.jsonl');
+  write(join(commentEpisode, '14-评论/insights.md'), '评论数据状态: AVAILABLE\n');
+  json(join(commentEpisode, '12-发布/publish-record.json'), {aweme_id: 'fixture-video'});
+  const checkCommentSource = (source) => {
+    write(commentPath, JSON.stringify({
+      platform: 'douyin', aweme_id: 'fixture-video', captured_at: new Date().toISOString(),
+      source, text: '合成评论样本', likes: 0,
+    }) + '\n');
+    const result = runEpisode(commentEpisode, 'status');
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    return result.stdout.split('\n').find((line) => line.startsWith('- [ ] ⑭')) || result.stdout;
+  };
+  for (const source of ['tikhub', 'manual', 'douyin-session']) {
+    assert.match(checkCommentSource(source), /缺 cheat-retro 交接证据/);
+  }
+  for (const source of [null, 'unregistered']) {
+    assert.match(checkCommentSource(source), /登记来源/);
+  }
+  section('comments: live entry recognizes approved and historical provenance');
+
   // ①选题：现行 schema 4 五步法合同复用视频项目共享合成夹具 scripts/fixtures/topic-research.mjs；历史 schema 3 沿用原样本
   const contentGateEpisode = join(testRoot, 'episodes/standard-content-gates');
   const contentGateNow = new Date().toISOString();
