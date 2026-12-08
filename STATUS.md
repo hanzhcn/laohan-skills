@@ -2,10 +2,6 @@
 
 ## 当前任务
 
-### SKILLS-SWEEP-20261208-PUB-ASR-IMPLEMENT — laohan-xiazai 本机离线转写入口修复候选已交付
-
-owner/writer=隔离树唯一GLM写者；分支 task/skills-sweep-local-transcript-20261208，起点 `00ac77db33075475422c1875e94084fe2a246258`，候选提交与实跑证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/DONE.md`。只改 `laohan-xiazai/SKILL.md`、`laohan-xiazai/references/media-tools.md` 与本登记：快速路由加场景 0 本机离线转写；模型显式路径优先、否则只认正式具名 `.bin`，不取泛 glob 或 `for-tests-*`；先提 16k 单声道 WAV；语言用两位代码、未指定显式 `auto`；以产物正文和音量/静音证据为准，退出 0 不算成功。同一合成片 en、auto 两正例实跑含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均如实报缺或被规则拦下。版本号未升，CHANGELOG 不在写权。未做：集成、非 GLM 家族结果审、集成后新会话首次触发、全文准确提升。外部平台、对标 MLX、精确时间戳与安装副本未动。同日定点收敛（同分支后续提交，证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-refine/DONE.md`）：场景 0 改为三种输入路由，缺输入、无音轨、无可辨语音分开报，模型按需选且不依赖 Homebrew，加 whisper Python 离线备选，声音核验改为可疑才跑。
-
 ### TBDUB-CACHE-CAPACITY-20261107 — 声音入口说明同步中
 
 owner/writer=当前Codex root；main，起点876ed0c40600d6d4e1fdea9580e19ac48d9cee07。本批仅laohan-yinse第7步及旧CLI例补齐当前kb78769正数容量预算和`--`分隔，不生成/训练/删除资产，不改接受或费用边界。真实launcher/synth的21项CPU正负例与模型/参考完整SHA已核。最终GLM完整材料覆盖本文件，1439.674s有效REVISE唯一HIGH在独立video缓存root；本技能文档无finding，已按不变CLI/声音源码独立裁决DOC_SCOPE_CLOSED，不以产品待修项阻塞Motion技能源集成。文档候选2cb0b1acf049a2573dbb97730886aa05e8fc67be；公共runtime仍PRODUCTION PENDING、由产品同任务继续，未冒声音新WAV/生产已验。视频官方锁检查614项changed0，无本文件锁条目，不抢Motion唯一锁writer。证据统一在laohanagent `docs/handoff/TBDUB_CAPACITY_IMPLEMENTATION_20261107/`及本仓DOC_SCOPE_RECEIPT；本段仅文档source闭环。
@@ -81,6 +77,8 @@ owner：Jeffrey / 当前Codex；main，起点93798dc0284b4e27cebd41593414163455f
 owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Documents/laohan-skills`，分支 main，起始候选 `fc6131be40cc41e5731c46b05a39325bbf40109d`。本批只补接续入口，业务内容保持；已验：reader --check PASS；本批精确提交/push 结果见执行回执；业务执行/安装/发布未验，无阻塞。下一步：收到具名 skill 任务后按 CLAUDE.md 业务合同执行。证据 `/tmp/pwf-devrules-conflict/fix_execution.md`。
 
 ## 近期流水
+
+**2026-12-08·本机转写与公开创作工具修正。** 本机离线转写按真实安装入口验证，保留已授权下载后本地转写的分流。违规扫描保留原文位置和待评估语境，评分拒绝无效播放并可留逐维依据，秋芝合同测试覆盖三尺寸、参考图和重试上限。固定候选、独立结果复核和合成样本报告见本机治理任务 SKILLS-SWEEP-20261208。
 
 **2026-12-08·SKILLS-SWEEP-20261208-PUB-ASR-IMPLEMENT laohan-xiazai 本机离线转写入口已交付候选。** 隔离树唯一 GLM 写者依 SKILLS-SWEEP-20261208 计划与独审（PASS_WITH_FINDINGS，采纳 1–3、5）做 SURGICAL_FIX，起点 `00ac77db`。只改 `laohan-xiazai/SKILL.md`（description 触发词、前置检查豁免、快速路由场景 0、按需读取一行）与 `references/media-tools.md`（新增「本机离线转写」六步，转文字表第 1 档限定为已同意外发，whisper-cli 行改为真实形态）。现装 ffmpeg 9.0.2 与 whisper-cli 在含空格路径实跑：en、auto 两正例 rc=0 且正文含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均被拦下或如实报缺。未升版本号（CHANGELOG 不在写权），未改安装副本、外部 ASR、对标 MLX 与精确时间戳路由，未 push；集成、非 GLM 家族结果审与新会话首次触发归原负责人。证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/`。同日定点收敛收窄三处副作用：只说「不上传」不再触发本入口，媒体已在本机才直接转写，全程离线却只有链接不下载，授权下载只禁外转则先按场景 A 下载再本地转写；缺输入与无音轨分开报；模型按需选、发现不依赖 Homebrew，whisper Python 离线备选实跑 rc=0；声音核验只在出词可疑时跑。证据见 `public-local-transcript-refine/DONE.md`。
 
