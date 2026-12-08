@@ -497,6 +497,15 @@ test('重新 verify 拒绝被换字节的媒体且保留原有选择', () => {
   assert.equal(text(t.manifest), before);
 });
 
+test('缺 ffprobe 时明确失败并清除临时文件', () => {
+  const candidate = local('a', A);
+  const t = caseRoot([['B01', [candidate]]]);
+  const result = t.download('B01', candidate, [], {PATH: join(t.out, 'no-command-directory')});
+  assertFailed(result, t);
+  assert.match(result.stderr, /ffprobe 无法运行/);
+  assert.equal(t.pick('B01', candidate).download_status, 'download_failed');
+});
+
 test('找不到 candidate：rc≠0，不改清单', () => {
   const candidate = local('a', A);
   const t = caseRoot([['B01', [candidate]]]);
