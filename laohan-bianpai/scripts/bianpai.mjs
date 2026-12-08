@@ -806,6 +806,7 @@ const snapshotState = () => safely(() => {
   if (!hasTarget) return {done: false, reason: '缺匹配①测量计划的 TARGET 快照；CONTEXT 不能完成⑬'};
   return {done: true, reason: '目标窗口抖音数据快照已登记'};
 }, 'snapshots.jsonl 无法读取');
+const commentSources = new Set(['tikhub', 'manual', 'douyin-session']);
 const commentState = () => safely(() => {
   if (!nonEmptyFile('14-评论/insights.md')) return {done: false, reason: '缺 14-评论/insights.md'};
   const insights = readFileSync(file('14-评论/insights.md'), 'utf8');
@@ -816,7 +817,7 @@ const commentState = () => safely(() => {
   if (/^评论数据状态:\s*AVAILABLE$/m.test(insights)) {
     if (!nonEmptyFile('14-评论/comments.jsonl')) return {done: false, reason: '评论可用时缺非空 comments.jsonl'};
     const publish = readJson('12-发布/publish-record.json');
-    for (const comment of jsonLines('14-评论/comments.jsonl')) if (comment.platform !== 'douyin' || comment.aweme_id !== publish.aweme_id || !comment.captured_at || Number.isNaN(Date.parse(comment.captured_at)) || !comment.source || typeof comment.text !== 'string' || !comment.text.trim()) return {done: false, reason: '每条评论记录必须含有效归属、时间和证据字段'};
+    for (const comment of jsonLines('14-评论/comments.jsonl')) if (comment.platform !== 'douyin' || comment.aweme_id !== publish.aweme_id || !comment.captured_at || Number.isNaN(Date.parse(comment.captured_at)) || !commentSources.has(comment.source) || typeof comment.text !== 'string' || !comment.text.trim()) return {done: false, reason: '每条评论记录必须含本期归属、时间、正文和登记来源（tikhub、manual 或历史 douyin-session）'};
   }
   if (/^评论数据状态:\s*UNAVAILABLE$/m.test(insights) && !/^失败原因:\s*.+$/m.test(insights)) {
     return {done: false, reason: '评论不可用时必须写失败原因'};
@@ -1044,7 +1045,7 @@ if (command === 'next') {
   else if (next.skill === 'codex-direct-production') console.log(`# 下一步：${next.id}${next.name}\n\nHANDOFF_TO_CODEX\nepisode: ${basename(episodeDir)}\nexecutor: codex-direct-production\n${fields}\n\n- 需要落盘：${next.output}\n- 前置：⑦真实拍摄及当前稿件合同必须保留；Claude Code不得代写⑧—⑪产物。`);
   else if (next.id === '①' && topicState().reason.includes('TOPIC_RESCAN_REQUIRED')) console.log(`# 当前阶段：TOPIC_RESCAN_REQUIRED\n\nplanned_iteration: true\nblocked: false\n${fields}\n\n- ${topicState().reason}\n- 保留Jeffrey的否决原因和下一轮扫描方向，在同一01任务重新执行三路扫描并生成新候选；不得进入②。`);
   else if (next.id === '①' && topicState().reason.includes('WAITING_FOR_JEFFREY_EMOTION_SELECTION')) console.log(`# 当前阶段：WAITING_FOR_JEFFREY_EMOTION_SELECTION（历史合同）\n\nplanned_manual_gate: true\nblocked: false\n${fields}\n\n- ${topicState().reason}\n- 历史episode情绪筛选合同；新期五步法合同无此门槛。`);
-  else if (next.id === '①' && topicState().awaitingSelection) console.log(`# 当前阶段：AWAITING_TOPIC_SELECTION\n\nplanned_iteration: true\nblocked: false\n${fields}\n\n- ${topicState().reason}\n- 合法短名单已过机械合同，正式选题尚未确定：属于计划内①继续，不是合同违约。在同一01任务完成短名单审查，定出唯一AUTO_SELECTED并落盘最终选题；明确审核选中才写稿，不得进入②。`);
+  else if (next.id === '①' && topicState().awaitingSelection) console.log(`# 当前阶段：AWAITING_TOPIC_SELECTION\n\nplanned_iteration: true\nblocked: false\n${fields}\n\n- ${topicState().reason}\n- 合法短名单已通过当前检查，继续在①完成正式选题。在同一01任务完成短名单审查，定出唯一AUTO_SELECTED并落盘最终选题；明确审核选中才写稿，不得进入②。`);
   else if (next.id === '①' && topicState().reason.includes('TOPIC_CONTRACT_BLOCKED')) console.log(`# 当前阶段：TOPIC_CONTRACT_BLOCKED\n\nblocked: true\n${fields}\n\n- ${topicState().reason}\n- 修正候选、筛选回执或最终选题的非法状态后重跑；不得进入②。`);
   else if (next.id === '②' && scriptState().reason.includes('WAITING_FOR_JEFFREY_INTERVIEW')) console.log(`# 当前阶段：WAITING_FOR_JEFFREY_INTERVIEW\n\nplanned_manual_gate: true\nblocked: false\n${fields}\n\n- ${scriptState().reason}\n- 一次只问一个能改变观点或结构的问题；采访完成后先交大纲。`);
   else if (next.id === '②' && scriptState().reason.includes('WAITING_FOR_JEFFREY_OUTLINE_APPROVAL')) console.log(`# 当前阶段：WAITING_FOR_JEFFREY_OUTLINE_APPROVAL\n\nplanned_manual_gate: true\nblocked: false\n${fields}\n\n- ${scriptState().reason}\n- 未确认前不得写全文或锁定前三秒钩子。`);
