@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {existsSync,linkSync,lstatSync,mkdirSync,readFileSync,realpathSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
+import {existsSync,linkSync,lstatSync,mkdirSync,readdirSync,readFileSync,realpathSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {homedir} from 'node:os';
 import {randomUUID} from 'node:crypto';
@@ -27,7 +27,7 @@ function phase(root,episode,stage,flags=[]) {
   const result=spawnSync(process.execPath,[p,episode,stage,...flags],{encoding:'utf8'});
   check(result.status===0, '项目 '+stage+' 门未通过：'+(result.stderr||'未满足时点或检查条件').trim());
 }
-function context(ep, archiveProject) {
+function context(ep, archiveProject, command) {
   const episode = resolve(ep);
   check(realpathSync(episode) === episode && lstatSync(episode).isDirectory(), '期目录须为真实目录');
   const archive = resolve(process.env.LAOHAN_EPISODE_ARCHIVE_ROOT || join(homedir(),'Documents/laohanvideo归档/episodes'));
@@ -47,6 +47,7 @@ function context(ep, archiveProject) {
   } else {
     check(basename(parent) === 'episodes' && episode !== archive && !episode.startsWith(archive+'/'), '归档须用只读命令及 --archive-project 指定原项目');
   }
+  if (command === 'review' || command === 'freeze') ensureUnrevealed(episode);
   check(parse(episode,'00-编排/vendor-preflight.json').schema_version===6,'历史期只读，继续须明确迁移');
   phase(root,episode,'input',archiveProject ? ['--archive-readonly'] : []);
   const topic=parse(episode,'00-选题.json'), form=topic.content_form;
@@ -71,9 +72,20 @@ function output(text,c) {
   check(f.evidence_level==='COLD_START' || (f.evidence_level==='UNCALIBRATED_INTERVAL' && Number.isSafeInteger(f.lower) && Number.isSafeInteger(f.upper) && f.lower>=0 && f.upper>=f.lower),'缺冷启动声明或有效预测范围');
   return out;
 }
-function ensureUnrevealed(c) {
-  for (const f of ['12-发布/publish-record.json','13-数据/snapshots.jsonl','14-评论/retro-handoff.json','12-发布/douyin-publish-results.jsonl','12-发布/weixin_channels-publish-results.jsonl','12-发布/xiaohongshu-publish-results.jsonl','12-发布/bilibili-publish-results.jsonl','06-拍摄/raw.mp4']) {
-    check(!existsSync(join(c.episode,f)),'已有发布/实绩，禁止补评或重签');
+function ensureUnrevealed(episode) {
+  const artifacts = [
+    '00-编排/user-provided-inputs.json', '06-拍摄素材/raw.mp4', '06-拍摄素材/shooting-record.json',
+    '07-剪辑/clean.mp4', '07-剪辑/final.mp4', '11-动画/render-manifest.json',
+    '12-发布/publish-record.json', '13-数据/snapshots.jsonl', '14-评论/comments.jsonl', '14-评论/retro-handoff.json',
+    ...['douyin','weixin_channels','xiaohongshu','bilibili'].map(p => '12-发布/'+p+'-publish-results.jsonl'),
+  ];
+  const started = artifacts.find(path => existsSync(join(episode,path)));
+  check(!started, '已有拍摄、制作、发布或实绩证据，禁止补评或重签：'+started);
+  const publish = join(episode,'12-发布');
+  if (existsSync(publish)) {
+    check(realpathSync(publish) === publish, '发布目录不得经过链接');
+    const receipt = readdirSync(publish).find(name => name.endsWith('-publish-results.jsonl') && lstatSync(join(publish,name)).size > 0);
+    check(!receipt, '已有平台回执，禁止补评或重签');
   }
 }
 function rawScore(c,ref) {
@@ -104,22 +116,22 @@ function run() {
   } else {
     check(!flags.length || (cmd==='review' && flags.length===1 && flags[0]==='--authorize-external'),'未知或不适用的校准参数');
   }
-  const c=context(ep,archiveProject);
+  const c=context(ep,archiveProject,cmd);
   if(cmd==='review') {
-    ensureUnrevealed(c);
+    ensureUnrevealed(c.episode);
     const refPath=join(c.episode,'03-盲评/reviews',c.hash+'.json');
     if(existsSync(refPath)) return score(c);
     check(flags.includes('--authorize-external'),'review 需已获准外发匿名稿后显式加 --authorize-external');
     const producer=process.env.CODEX_THREAD_ID || process.env.CLAUDE_CODE_SESSION_ID || process.env.LAOHAN_PRODUCER_SESSION_ID;
     const rec=runReview(c.input,c.binding,producer);
     const ref={request_id:rec.request_id,response_sha256:rec.response_sha256};
-    rawScore(c,ref); ensureUnrevealed(c);
+    rawScore(c,ref); ensureUnrevealed(c.episode);
     sealed(refPath,json(ref));return score(c);
   }
   const current=score(c);
   if(cmd==='check-score') return current;
   if(cmd==='freeze') {
-    phase(c.root,c.episode,'prediction');ensureUnrevealed(c);
+    phase(c.root,c.episode,'prediction');ensureUnrevealed(c.episode);
     const rec=readReceipt(current.request_id), proofPath=join(dirname(rec.audit_path),'freeze.json');
     const p={schema_version:1,episode:c.binding.episode,script_sha256:c.hash,rubric_sha256:current.rubric_sha256,request_id:current.request_id,
       score_sha256:current.score_sha256,forecast:current.forecast,frozen_at:new Date().toISOString()};
@@ -127,7 +139,7 @@ function run() {
     const bytes=read(dirname(proofPath),'freeze.json');
     const dir=join(c.episode,'03-盲评'), ptr=join(dir,'prediction.json');
     sealed(join(c.episode,revision(c)),bytes);
-    phase(c.root,c.episode,'prediction'); ensureUnrevealed(c);
+    phase(c.root,c.episode,'prediction'); ensureUnrevealed(c.episode);
     check(digest(read(c.episode,'01-口播稿.md'))===c.hash,'登记期间源稿已变');
     if(!existsSync(ptr) || read(dir,'prediction.json')!==bytes) {
       const temp=join(dir,'.prediction-'+randomUUID()+'.tmp');
