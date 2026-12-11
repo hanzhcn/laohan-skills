@@ -24,3 +24,5 @@ node scripts/blind-calibration.mjs check-reveal <episode>
 2. ⑤的口播审读、事实主张与违规报告都须对应当前稿，拍摄、发布及看到实绩以前运行 freeze。每版写入 `03-盲评/predictions/<原稿SHA>.json`，`03-盲评/prediction.json` 指向当前版的相同内容。修改稿件须重评、重验⑤，留下旧版。原始预测永不追加实绩。
 3. 运营按真实发布登记和①固定 T+N 采集。check-reveal 对照作品、发布时间、已冻结预测与目标窗播放量。仅有冷启动样本时，复盘记录实际观察和缺口。修订准则前留可核的多期证据。
 4. 校准操作不触发上传、平台发布或采集。schema ≤5 保留原验收，明确迁移后才可进入新流程。项目复用时应提供相同的匿名化和时点检查合同，以及自己的经授权准则。
+
+项目已按合同将 schema 6 期次移到仓外时，使用 `check-score <归档期> --archive-project <原项目>` 或 `check-prediction <归档期> --archive-project <原项目>`。二者核对原生回执中的项目身份，调用原项目的只读匿名化门。归档期不再接收评分、冻结或揭盲写入。
