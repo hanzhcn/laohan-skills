@@ -1,20 +1,20 @@
 ---
 name: laohan-yunying
-version: "1.3.3"
-description: 抖音数据与评论编排器。读取 Jeffrey 手动发布后登记的作品记录，回收作品数据和评论洞察，并把真实数据交给 cheat-on-content 复盘。Use when 用户说抓作品数据、复盘评论、登记手动发布结果、进入⑬数据或⑭评论。
+version: "1.4.0"
+description: 抖音数据与评论编排器。读取 Jeffrey 手动发布后登记的作品记录，回收作品数据和评论洞察，并把真实数据交给 laohan-jiaozhun 复盘。Use when 用户说抓作品数据、复盘评论、登记手动发布结果、进入⑬数据或⑭评论。
 ---
 
 # 抖音数据与评论编排器
 
-本 skill 不发布、不准备发布文案、不代替 Jeffrey 点击平台。它只登记人工确认或本机Chrome适配器已经验证的发布事实，保存数据和评论证据；`cheat-on-content` 是预测与复盘引擎。
+本 skill 不发布、不准备发布文案、不代替 Jeffrey 点击平台。它只登记人工确认或本机Chrome适配器已经验证的发布事实，保存数据和评论证据；`laohan-jiaozhun` 是预测与复盘引擎。
 
 ## Motion分支（先于下方原生episode工作流）
 
-Motion任务由 `../laohan-motion/SKILL.md` 接续：发布授权及真实平台回执按视频项目 `docs/四平台发布规格.md` 与冻结发布包核对，预填本身不算发布。不调用下方 `register-cheat-publish-evidence.mjs episodes/<slug>`，也不伪建episode、原生prediction或⑫—⑭完成记录。
+Motion任务由 `../laohan-motion/SKILL.md` 接续：发布授权及真实平台回执按视频项目 `docs/四平台发布规格.md` 与冻结发布包核对，预填本身不算发布。不调用下方 `原生 episode 校准发布登记`，也不伪建episode、原生prediction或⑫—⑭完成记录。
 
 两平台数据观察只用已存在的 `python3 motion/tools/observe-published.py --record motion/projects/<slug>/qa/operations/publish-verification.json`。先取得真实抖音aweme_id、视频号objectId及各自发布时间；缺任一绑定则保持未启动，可保留已取得的单平台事实，不能补造第二平台。首次观察冻结目标，T+1/3/7从各自发布时间派生；缺数据保留失败，不能填0。兼容脚本仍转发canonical观察器，不能从worktree启动正式观察。
 
-本分支到真实观察记录和本任务STATUS交接即止。当前没有Motion到原生Cheat验收的完整适配，不宣称⑬/⑭完成；评论只读采集和新选题仍按已有明确任务接续，不自动回复、发布或重启过期调度。下方工作流仅供原生episode。
+本分支到真实观察记录和本任务STATUS交接即止。当前没有Motion到原生校准验收的完整适配，不宣称⑬/⑭完成；评论只读采集和新选题仍按已有明确任务接续，不自动回复、发布或重启过期调度。下方工作流仅供原生episode。
 
 ## 工作流
 
@@ -51,7 +51,7 @@ Motion任务由 `../laohan-motion/SKILL.md` 接续：发布授权及真实平台
 }
 ```
 
-然后调用上游 `cheat-publish` 登记同一 URL；只更新预测 metadata，绝不修改预测段。完成后运行 `node scripts/register-cheat-publish-evidence.mjs episodes/<slug>`，保存 publish 时点的 lane state 快照并验证 prediction header、URL、aweme_id、发布时间和不可变预测段；缺该证据时⑫不得完成。
+登记本期预测与真实发布记录的绑定，使用视频项目校准发布登记入口。⑫须核对当前稿、冻结预测、final、作品 ID、URL 与发布时间。
 
 发布后首屏截图或创作者中心导出是可选强证据，不能代替 Jeffrey 的发布事实，也不因缺失阻断⑫。若保存，证据文件必须在本期 `12-发布/`，并写 `platform-display-evidence.json`：`schema_version: 1`、evidence_path/SHA、aweme_id、platform_title、display_title、cover_asset/SHA、final_sha256、title/cover/video 三项 `MATCHED` 结论、reviewer、captured_at、reviewed_at。任一项与当前 publish-record、selected-cover 或 final 不一致时，⑫必须显示未完成，直到删去该可选证据或重做核对；不得自动修正或伪造截图。
 
@@ -59,7 +59,7 @@ Motion任务由 `../laohan-motion/SKILL.md` 接续：发布授权及真实平台
 
 人工提供的创作者中心数据来源写 `manual`。旧 TzFilm SQLite 桥接从未存在对应实现，现已退役，不再把被对标账号的数据当成本人数据源，也不声称可运行 `snapshot --db`。
 
-Motion独立工程的两平台观察使用视频项目真实入口：`python3 motion/tools/observe-published.py --record motion/projects/<slug>/qa/operations/publish-verification.json`。兼容路径 `laohan-yunying/scripts/tzfilm_douyin_adapter.py --record <同一JSON>` 只转发该只读观察器。记录显式绑定抖音aweme_id、视频号objectId和各自发布时间；观察器只读已登录创作者中心，分别追加实际数字或失败原因，不上传/发布/回复。T+1/3/7由各自published_at派生，缺指标/登录失效不补0；同平台同窗口只签一次TARGET，迟到不倒填更早窗口。原生episode的Cheat/⑬验收仍只消费原抖音合同，不用视频号数字冒充抖音预测实绩。
+Motion独立工程的两平台观察使用视频项目真实入口：`python3 motion/tools/observe-published.py --record motion/projects/<slug>/qa/operations/publish-verification.json`。兼容路径 `laohan-yunying/scripts/tzfilm_douyin_adapter.py --record <同一JSON>` 只转发该只读观察器。记录显式绑定抖音aweme_id、视频号objectId和各自发布时间；观察器只读已登录创作者中心，分别追加实际数字或失败原因，不上传/发布/回复。T+1/3/7由各自published_at派生，缺指标/登录失效不补0；同平台同窗口只签一次TARGET，迟到不倒填更早窗口。原生episode的④/⑬验收仍只消费原抖音合同，不用视频号数字冒充抖音预测实绩。
 
 兼容入口固定执行`~/Documents/laohanvideo/motion/tools/observe-published.py`；隔离worktree只作开发验证，生产前必须集成并同步该canonical源码与运行锁，不按record位置寻找另一份观察器。首次观察冻结各平台id/发布时间，改目标须另建记录，保留原观察历史。
 
@@ -81,9 +81,9 @@ Motion独立工程的两平台观察使用视频项目真实入口：`python3 mo
 
 写 `14-评论/insights.md`，首行必须为 `评论数据状态: AVAILABLE` 或 `评论数据状态: UNAVAILABLE`。UNAVAILABLE 时第二行必须是 `失败原因: <具体原因>`；之后记录抓取时间、来源、代表评论、3—5 个主题、选题信号与待验证假设。
 
-AVAILABLE 时必须另写**吸引错了谁**一节：对照①选题登记的 `audience` 与 `audience_promise`，记录实际评论者与预期观众的差异（如期许教小白、来的全是求成品的；预期学习者、实际求打包资源的），并沿选题→展示（封面/标题/开头）→承接（内容路径）三处找最早偏差点，只登记判断依据，不断言单一原因。发现错位时生成一条 `feedback_hypotheses` 候选（intervention 指向偏差最早点，每次只调整一个因素），交 `cheat-retro` 按既有假说机制验证；不错位也写一句"未见错位"及依据，不留空。
+AVAILABLE 时必须另写**吸引错了谁**一节：对照①选题登记的 `audience` 与 `audience_promise`，记录实际评论者与预期观众的差异（如期许教小白、来的全是求成品的；预期学习者、实际求打包资源的），并沿选题→展示（封面/标题/开头）→承接（内容路径）三处找最早偏差点，只登记判断依据，不断言单一原因。发现错位时生成一条 `feedback_hypotheses` 候选（intervention 指向偏差最早点，每次只调整一个因素），交独立校准复盘 按既有假说机制验证；不错位也写一句"未见错位"及依据，不留空。
 
-T+N 数据和评论齐备后，调用上游 `cheat-retro`。它写 prediction 的 `## 复盘` 段、`rubric-memo.md` 和经用户确认的 `script_patterns.md`；本 skill 不修改 rubric。完成后写 `14-评论/retro-handoff.json`：`status: "COMPLETE"`、episode、aweme_id、prediction_file、prediction_after_retro_sha256、rubric_memo_sha256、snapshots_sha256、insights_sha256、comments_sha256（无评论时为 null）和 ISO `completed_at` 都必填；还必须写非空 `feedback_hypotheses` 数组，每项有唯一 hypothesis_id、intervention、expected_metric、`T+N` observation_window、`OPEN|SUPPORTED|REJECTED|INCONCLUSIVE` status 与目标 `feedback_target: "①"|"④"`。结论为 `UPGRADE_EVIDENCE` 时，额外要求至少两期 evidence_episode_ids 和 comparison_note；单期结论只准 OBSERVATION 或 HYPOTHESIS。没有这些证据不得把⑭标完成。
+T+N 数据和评论齐备后，运行校准 check-reveal，另写 14-评论/retro-handoff.json，绑定不可变预测 SHA、实际播放量、观察时间、数据、评论和洞察 SHA。反馈假设沿用干预、预期指标、期限和目标节点。单期只写观察或假设；提升准则需要至少两期同干预证据和对照说明。预测原件保持冻结。
 
 ## 降级链
 

@@ -82,4 +82,4 @@ PATH="/opt/homebrew/bin:$PATH" python3 motion/tools/check-delivery.py \
 
 - 交接点：锁定稿→`motion/projects/<日期-slug>/`，登记稿件/声音/口型/导演/交付身份及SHA；交接记录落工程目录或STATUS对应任务区。
 - 豁免：new-episode/production-route/orchestrate-step/0—⑭回执/0号门/episode归档要求。
-- 共用门照常：发布信息+#AI新星计划、违规检测、候选接受与发布授权、远程算力产物纪律、Git纪律；发布机制与真实回执共用；Motion观察按laohan-yunying的Motion分支交回STATUS，不冒原生⑬/⑭或Cheat完成。
+- 共用门照常：发布信息+#AI新星计划、违规检测、候选接受与发布授权、远程算力产物纪律、Git纪律；发布机制与真实回执共用；Motion观察按laohan-yunying的Motion分支交回STATUS，不冒原生⑬/⑭或稿件独立校准完成。

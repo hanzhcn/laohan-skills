@@ -84,7 +84,7 @@ LLM 写技术文档时天然相信自己写的声明是对的。技术与事实�
 
 只有 `CONTRADICTED=0`、`UNVERIFIABLE=0` 且所有需要修改的句子已在当前稿处理后，才可写 `fact_check_status: CLEAR`；否则写 `REVISE_REQUIRED` 并准确计数。网络不可用、来源无法读取或无法完成核验时写 `BLOCKED`，不得用 hash 或“已出报告”代替结论。
 
-CONTENT_CLAIMS 不评价钩子、节奏、共鸣或传播性；稿件诊断由 SCRIPT_REVIEW 负责。它也不改变上游 Cheat 的 rubric。
+CONTENT_CLAIMS 不评价钩子、节奏、共鸣或传播性；稿件诊断由 SCRIPT_REVIEW 负责。它也不改变④ laohan-jiaozhun 的独立评分准则。
 
 原版模板、口头禅、比喻、冲突表达、个人判断和戏剧化场景不属于待消除的“安全风险”。只提取其中可外部核验的事实部分；表达方式本身不得因为无法引用来源而删除或降级。个人真实经历只有在冒充不存在的实测、数据或结果时才作为事实问题处理。
 

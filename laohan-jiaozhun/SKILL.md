@@ -1,60 +1,26 @@
 ---
 name: laohan-jiaozhun
-version: "2.2.0"
-description: 内容校准工作流适配器。为 episode 选择正确的 cheat-on-content 校准 lane，保存可追溯的校准入口；评分、盲预测、发布登记、复盘和 rubric 更新一律由上游 cheat-on-content 执行。Use when 用户说校准这期、给本期打分并预测、把 episode 接入 cheat、选择校准轨道、进入④校准。
+version: "3.0.0"
+description: 为当期教程稿或观点稿建立独立盲评、锁定发布前预测并对照固定窗口实绩。用于进入④、给本期打分、预测或揭盲。
 ---
 
-# 内容校准适配器
+# 稿件独立盲评
 
-## 合同地位（2026-09-20治理裁定）
+④使用新期 schema 6。先由视频项目准备匿名稿和对应内容类型的准则。原始稿、匿名稿和准则的 SHA 随版本保存。教程与观点各用自己的 ER、HP、QL、NA、AB、SR、SAT 定义及 SAT 占位规则。每项给 0–5 整数、稿内原句和理由。未有可信尺度时登记冷启动。
 
-本skill是**校准适配器辅助工具**，未登记executor-registry——④节点合同入口是上游`cheat-on-content`（registry node 4），⑤深扫合同入口是`laohan-shencha-script-review`+`laohan-shencha-content-claims`（node 5）。宿主按registry/whois执行④⑤，不因本skill目录可见而路由到它；本skill的lane路由、防污染与登记流程作为操作手册参考。
+只有用户已许可把本次匿名稿送给已配置的模型，才可启动独立盲评。新会话只接收匿名稿、白名单准则和预登记的观察天数，关闭工具、记忆、项目指令、技能和 MCP。当前支持 macOS 上带官方签名的原生 Claude Code 的智谱官方 Coding Plan 通道。缺合格通道、隐私授权或原生回执，④保留待办。生产者传实际宿主会话 ID，可来自 CODEX_THREAD_ID、CLAUDE_CODE_SESSION_ID 或 LAOHAN_PRODUCER_SESSION_ID。
 
-这里不是第二套 Cheat。`cheat-on-content` 是唯一校准引擎；本 skill 只把 episode 和它的校准 lane 接起来，避免本地 fork 公式、预测规则或迁移规则漂移。
+从本技能目录运行：
 
-## 不可跨越的边界
-
-- 禁止在这里按固定教程型权重打分，禁止估算后把分数当预测，禁止另写 PREDICT / RETRO / BUMP。
-- 禁止把 `tutorial-video` 的历史样本拿来评估 `opinion-video`；两种内容必须是独立 lane。
-- 盲预测必须在拍摄、发布、查看本期实际数据之前，由上游 `cheat-on-content` 写入其 `predictions/`；预测段不可改写。
-- 上游版本更新后若 state schema 不匹配，只能先执行 `cheat-migrate` dry-run。备份与用户确认前不得迁移历史 lane。
-
-## 路由
-
-评分前的 `verify-blind-rubric.mjs` 不得只核对 header：`blind-rubric.md` 必须逐字保留来源 rubric 当前完整维度定义与占位规则。维度语义有缩写、遗漏或改写时保持 PENDING，修复后换全新隔离上下文重评。
-
-1. 先运行 `laohan-bianpai vendors`。老韩 Skills 或 Cheat 上游 有更新时只记录待办；只在新 episode 前或独立维护窗口运行 `vendors --sync`。它报告 schema migration 时停止，不能绕过，也不能在本期中途切换规则。
-2. 读取 `episodes/<slug>/01-口播稿.md` 与 `00-选题.md`，判断内容形态。
-   - 教程、明确操作路径、资源交付 → `tutorial-video` lane。
-   - 观点、评论、议题、个人判断 → `opinion-video` lane。
-   - 无法判断时停止，不能默认为教程型。
-3. 读取目标 lane 的 `.cheat-state.json`，确认 `content_form` 一致。观点视频固定使用工作流项目的 `calibration/opinion-video/`；无 lane 时先在该目录用上游 `cheat-init` 创建，不复用不匹配的旧目录。
-4. 先运行 `node scripts/verify-blind-rubric.mjs calibration/<content_form>`。对当前 `01-口播稿.md` 运行上游 `cheat-score`：rubric 真源是 lane 内的 `rubric_notes.md`，即工作流项目的 `laohanvideo/calibration/<content_form>/rubric_notes.md`（可移植项目为其 `calibration/<content_form>/` 同源路径）；本 skill 目录不保存 rubric 或 state 副本。主评分器可用 lane 内完整 `rubric_notes.md` 解析公式，但隔离子评分器只可读取已验证的 `blind-rubric.md` 与本期稿。任何 contamination warning 都必须丢弃并重启全新隔离评分。完整输出必须保留原始隔离 JSON（完整 script hash、rubric version、各维分数/理由、input_status、self_check、refusal）；登记脚本会复核它，不能只登记 Markdown 的 SHA。把无告警输出保存到 lane 内，再运行 `node scripts/register-cheat-score-evidence.mjs ...`。
-   - lane 尚无真实发布样本时（`calibration_samples=0`），状态必须标为枚举值 `COLD_START_DIAGNOSTIC`，不是白话“冷启动诊断”；register/prepare 脚本与 bianpai gate 按该枚举值机械判别，不得声称已验证质量或流量，也不得为了提高 composite 覆盖原版模板、口头禅、场景、节奏或金句。评分建议只有指出具体理解/交付问题时才进入改稿候选。
-5. 进入⑤：由 `laohan-shencha SCRIPT_REVIEW` 对稿件作结构、受众、模板措辞、开头兑现审读，另按 `CONTENT_CLAIMS` 核验事实。严禁补造作者经历、采访人数、数据、结果或案例，缺证据必须写 `[需真实证据]`。报告完成后运行 `node scripts/stamp-episode-script-hash.mjs episodes/<slug> 04-深扫报告.md 04-事实核验.md`，两份⑤报告才会写入同一个 script_hash。仅 hash 匹配不足：③必须没有明确未解决高风险；⑤深扫必须 `review_status: CLEAR` 与 `unresolved_issue_count: 0`，事实核验必须 `fact_check_status: CLEAR`、`contradicted_count: 0`、`unverifiable_count: 0`，否则不得 prepare 或登记最终盲预测。⑤还必须输出 `04-事实主张.json`：任何 PROOF beat 都必须引用当前稿/事实报告绑定的 `SUPPORTED claim_id` 与同源 evidence，`INFERRED`（即使带 `inference_note`）不得进入 PROOF beat，来源链接本身不构成事实证明。注意：当前 stamp 脚本只绑定两份⑤报告 hash，`04-事实主张.json` 的 PROOF beat 边界属描述层约束，本次不改脚本。
-6. ⑤报告与当前稿 hash 一致后，先运行 `node scripts/prepare-cheat-prediction-input.mjs episodes/<slug> calibration/<content_form>`。把输出的 lane snapshot 作为上游 `cheat-predict` 的唯一输入，并在预测 metadata 写 `**Script**: <snapshot path>` 与 `**Script Hash**: <sha256>`。然后运行 `node scripts/register-cheat-prediction.mjs episodes/<slug> calibration/<content_form> predictions/<file>.md v1`。它验证预测晚于快照、metadata 与快照一致，才写 `03-预测证据.json` 并标 `RECORDED`。任何改稿都会使 hash 失效；必须重跑⑤、prepare 新快照并登记新的 prediction revision，不能改写旧预测。
-7. `03-校准报告.md` 的开头必须是：
-
-```yaml
----
-calibration_engine: cheat-on-content
-content_form: opinion-video # 或 tutorial-video
-calibration_root: <相对于本报告的 lane 路径>
-script_hash: <01-口播稿.md 的 sha256>
-score_status: COMPLETE
-prediction_status: PENDING # ⑤完成后才改为 RECORDED
-prediction_file: null # RECORDED 时必须是 predictions/...md
----
+```bash
+node scripts/blind-calibration.mjs review <episode> --authorize-external
+node scripts/blind-calibration.mjs check-score <episode>
+node scripts/blind-calibration.mjs freeze <episode>
+node scripts/blind-calibration.mjs check-prediction <episode>
+node scripts/blind-calibration.mjs check-reveal <episode>
 ```
 
-随后只摘要本期分数、关键修改点与上游预测文件路径；不复制一套 rubric。运行 `laohan-bianpai status`；缺上游 state、hash 或最终预测即为 BLOCKED。
-
-## 历史兼容
-
-`~/.openclaw/workspace-shared/content-ops` 是旧的 `tutorial-video` 校准数据，不是所有 episode 的默认源。它升级到上游 schema 前保持只读；FDE 这类观点视频不得使用它的旧教程型 composite 作为放行依据。
-
-## 何时回到这里
-
-- 发布后：`laohan-yunying` 只归档真实发布/数据/评论，再交给上游 `cheat-publish` 与 `cheat-retro`。
-- 样本足够时：只由上游 `cheat-bump` 进行全量重打与独立审核。
-- ⑭ retro-handoff 必须有 `feedback_hypotheses`：每条绑定唯一 `hypothesis_id`、干预、预期指标、T+N 窗口、状态和反馈目标（①或④）；缺字段 bianpai 必须拒绝 full workflow。该字段由上游 `cheat-retro` 产出，本 skill 作为④到⑭的路由入口，登记盲预测后必须提示⑭需补齐该字段（单期只可 `OBSERVATION`/`HYPOTHESIS`，至少两期同干预固定窗口且明确对照才可标 `UPGRADE_EVIDENCE`）。
+1. ③后先登记真实独立评分为 PARTIAL。评分和预判出自同一轮，回执可从期外原生轨迹核对；只有实际返回的七维评分、稿内引文和冷启动声明或可检验区间有效。
+2. ⑤的口播审读、事实主张与违规报告都须对应当前稿，拍摄、发布及看到实绩以前运行 freeze。每版写入 `03-盲评/predictions/<原稿SHA>.json`，`03-盲评/prediction.json` 指向当前版的相同内容。修改稿件须重评、重验⑤，留下旧版。原始预测永不追加实绩。
+3. 运营按真实发布登记和①固定 T+N 采集。check-reveal 对照作品、发布时间、已冻结预测与目标窗播放量。仅有冷启动样本时，复盘记录实际观察和缺口。修订准则前留可核的多期证据。
+4. 校准操作不触发上传、平台发布或采集。schema ≤5 保留原验收，明确迁移后才可进入新流程。项目复用时应提供相同的匿名化和时点检查合同，以及自己的经授权准则。

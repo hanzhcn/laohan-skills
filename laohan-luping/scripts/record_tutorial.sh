@@ -171,9 +171,9 @@ wait_for_claude() {
     send_cmd "生成幻灯片图片素材"
     wait_for_claude "④ 幻灯片"
 
-    # 10段：cheat打分
-    send_cmd "帮我预测"
-    wait_for_claude "⑤ cheat打分"
+    # 10段：独立盲评
+    send_cmd "演示 laohan-jiaozhun 的七维盲评与预测冻结步骤，用合成示例，不外发或登记真实稿件"
+    wait_for_claude "⑤ 独立盲评"
 
     # 11段：安装命令演示（口播：npx skills add...）
     echo "  → 安装命令演示（10秒展示）"
