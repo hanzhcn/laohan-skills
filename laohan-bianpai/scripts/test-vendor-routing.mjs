@@ -32,8 +32,39 @@ test('new vendor receipts require only current vendors, preserve frozen records,
     fixture('sync-content-vendors.sh', current);
     assert.equal(run().status, 1);
     assert.deepEqual(readdirSync(dir), []);
-    fixture('sync-content-vendors.sh', current + cheat);
+    const pinnedRow = (name, head, remote) => 'echo ' + name + '=READY_PINNED_LOCAL head=' + head + ' remote=' + remote + '\n';
+    const local = 'c'.repeat(40);
+    const remote = 'd'.repeat(40);
+    const pinned = pinnedRow('CHEAT', local, remote);
+    // Missing/malformed remote, same head, mixed hash formats, duplicate status, and
+    // nonzero topology decisions must not result in a receipt.
+    for (const invalid of [
+      current + 'echo CHEAT=READY_PINNED_LOCAL head=' + local + '\n',
+      current + pinnedRow('CHEAT', local, remote.slice(1)), current + pinnedRow('CHEAT', local, local),
+      current + pinnedRow('CHEAT', local, remote + 'd'.repeat(24)), current + pinned + cheat,
+      current + pinned + 'exit 1\n',
+    ]) {
+      fixture('sync-content-vendors.sh', invalid);
+      assert.equal(run().status, 1);
+      assert.deepEqual(readdirSync(dir), []);
+    }
+    const sameGate = 'test "$1" = "--new-episode" || exit 8\n';
+    const localLaohan = 'b'.repeat(40);
+    fixture('sync-content-vendors.sh', sameGate + pinnedRow('LAOHAN_SKILLS', localLaohan, remote) + pinned);
     let result = run();
+    assert.equal(result.status, 0, result.stderr);
+    const pinnedGood = readFileSync(receipt, 'utf8');
+    const record = JSON.parse(pinnedGood);
+    assert.equal(record.cheat_state, 'READY_PINNED_LOCAL');
+    assert.equal(record.laohan_skills_state, 'READY_PINNED_LOCAL');
+    assert.equal(record.cheat_head_sha, local);
+    // Both states now report the same local bytes, before a script exists.
+    fixture('sync-content-vendors.sh', sameGate + current + cheat);
+    result = run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(receipt, 'utf8'), pinnedGood);
+    rmSync(receipt);
+    result = run();
     assert.equal(result.status, 0, result.stderr);
     const good = readFileSync(receipt, 'utf8');
     assert.equal(JSON.parse(good).schema_version, 5);
