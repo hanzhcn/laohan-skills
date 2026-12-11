@@ -28,10 +28,10 @@
 - `laohan-bianpai/SKILL.md`：全流程的唯一状态路由器；从 `laohanvideo` 根目录运行，按 artifact + mechanical gate 报告唯一下一步。⑫上传/预填经共享`laohan-fabu`路由到项目专用Chrome扩展和统一video-publish入口；发布事实与⑬/⑭交laohan-yunying。
 - V5旧期已有pending candidate再接入V5.1时，只能使用workflow受控迁移冻结原candidate与director-state SHA；bianpai视该期D1/D2为历史兼容完成并停在`JEFFREY_REVIEW`，不得倒退覆盖已生成样片。
 - episode 存在且通过 workflow `verify-episode-supersession.mjs` 的 `supersession-record.json` 时，bianpai 必须优先返回 `SUPERSEDED` 并拒绝 vendors/status/next/check；不得覆盖旧 executor lock 或把作废期迁移到新 runtime。
-- `laohan-jiaozhun/SKILL.md`：只把 episode 接到上游 `cheat-on-content`，不能保留本地教程型评分公式。教程与观点内容必须分开 calibration lane；state 迁移只允许先 dry-run。
-- `laohan-yunying/SKILL.md`：发布事实与⑬/⑭的抖音运营编排器；保存publish-record、数据快照和评论洞察，再交upstream cheat-publish/retro。上传/填表由独立发布适配器执行，默认最终发表由Jeffrey确认，本期完整授权例外按视频项目发布合同；运营skill不自动发布、回复或改预测。
+- `laohan-jiaozhun/SKILL.md` 负责④。教程、观点使用对应准则，新上下文独立盲评，保留稿内依据和可回读原生凭证。
+- `laohan-yunying/SKILL.md`：发布事实与⑬/⑭的抖音运营编排器；保存publish-record、数据快照和评论洞察，再交laohan-jiaozhun 的发布绑定与复盘。上传/填表由独立发布适配器执行，默认最终发表由Jeffrey确认，本期完整授权例外按视频项目发布合同；运营skill不自动发布、回复或改预测。
 - ①的 experiment 必须预先声明合法 `metric_keys` 和 T+N 窗口；⑬只有匹配该窗口、播放与全部预注册指标非空的 `measurement_role: TARGET` 快照可完成，其他观测只能标 `CONTEXT`，不得被 retro 当作假设结论。
-- `bianpai vendors` 写 schema 5 的 `FROZEN_ON_RESUME` vendor preflight，冻结 业务仓同步门验证过的 `UP_TO_DATE|READY_LOCAL_AHEAD|READY_PINNED_LOCAL` 状态和老韩 Skills、Cheat 完整 HEAD SHA，以及本机依赖和运行时指纹。`status/next` 只做本地 HEAD 对照；任一必需绑定漂移即 BLOCKED；旧预检供历史回读或明确迁移，不能静默改写。新 episode 必须走 `sync-content-vendors.sh --new-episode` 并创建 `00-编排/executor-lock.json`；registry/runtime 漂移时进行中 schema 2 episode BLOCKED，不得刷新 preflight 静默换执行器。
+- `bianpai vendors` 写 schema 6 的 `FROZEN_ON_RESUME` vendor preflight，冻结 业务仓同步门验证过的 `UP_TO_DATE|READY_LOCAL_AHEAD|READY_PINNED_LOCAL` 状态和老韩 Skills 完整 HEAD SHA，以及本机依赖和运行时指纹。`status/next` 只做本地 HEAD 对照；任一必需绑定漂移即 BLOCKED；旧预检供历史回读或明确迁移，不能静默改写。新 episode 必须走 `sync-content-vendors.sh --new-episode` 并创建 `00-编排/executor-lock.json`；registry/runtime 漂移时进行中 schema 2 episode BLOCKED，不得刷新 preflight 静默换执行器。
 - `platform-display-evidence.json` 是⑫可选的发布后展示核对；缺失不阻断，存在时必须绑定本期截图/导出、aweme、标题、封面 SHA、final SHA 和三项 MATCHED 人工结论。错绑记录必须使⑫未完成，绝不自动修正或伪造证据。
 - ④ score 后只算 PARTIAL，最终盲预测 RECORDED 后才算 COMPLETE；production/final/full 不得接受 PENDING。⑧媒体/SRT、⑨时间轴/PROOF、⑪ workspace/handoff/qa-evidence 都由 workflow 机械 gate 验证。
 - ③和⑤不能只凭当前稿 hash 通过：schema 2 的③还必须绑定未过期 ruleset review/expiry/scan 时间并写 `platform_guarantee: false`；⑤的 `04-深扫报告.md` 必须声明 `review_status: CLEAR` 与 `unresolved_issue_count: 0`，`04-事实核验.md` 必须声明 `fact_check_status: CLEAR`、`contradicted_count: 0`、`unverifiable_count: 0`。CONTENT_CLAIMS 在 AUTONOMOUS_RUN 不因通用 HIGH/CRITICAL 确认规则询问用户，而是回②最多三轮修订；不得伪 CLEAR。
@@ -42,12 +42,12 @@
 - bianpai `vendors` 成功后必须为本期写入绑定 runtime lock 的 `00-编排/vendor-preflight.json`；`status/next` 缺少或检测到漂移时只能 BLOCKED，不能隐式联网或继续路由。
 - ⑤必须输出当前稿/事实报告绑定的 claim ledger。每个 PROOF beat 与 proof asset 都要绑定 `SUPPORTED claim_id` 和同源 evidence；只有 URL 或本地文件不能冒充该画面已证明口播事实。
 - 配套V5.1回归使用项目中真实存在的`node scripts/test-v5-director-method.mjs`和`node scripts/test-codex-direct-contracts.mjs`，并先运行`node scripts/check-workflow-runtime.mjs`；不得引用不存在的聚合脚本。修改被`workflow-runtime-lock.json`锁定的skill后必须同步更新内容SHA，否则bianpai必须BLOCKED。
-- 真人口播⑤使用 `laohan-shencha-script-review` 和 `laohan-shencha-content-claims`。深扫记录四项对当前稿件的判断，开头仅在承诺或兑现有问题时回②修订。第四步 Cheat 盲评继续独立，只在⑤结束后登记最终盲预测。
+- 真人口播⑤使用 `laohan-shencha-script-review` 和 `laohan-shencha-content-claims`。深扫记录四项对当前稿件的判断，开头仅在承诺或兑现有问题时回②修订。第四步 laohan-jiaozhun 盲评继续独立，只在⑤结束后登记最终盲预测。
 - `laohan-daoyan` v2是V5导演预制的轻入口，不另建方法真源；实时config因registry/runtime漂移失败时必须报告阻断并停止，禁止手改lock。只有Jeffrey明确授权，才可由视频工作流的受控导演预制期迁移修复。V5仍为PILOT，真实本期candidate经Jeffrey验收前不得称为accepted或效果最优。⑩`laohan-sucai`按当前素材合同执行；`laohan-donghua`只保留METHOD_LAB历史兼容。
 - `laohan-xiazai` 的抖音下载只按其 `references/douyin.md`当前路由：单条优先当前help已有的`douyin detail`，失败时短链取ID→明确绑定的已登录浏览器取实际播放器源/aweme详情；博主批量才用user-videos。旧iesdouyin SSR不作默认后备，不为单条下载全量升级工具。抖音不走YouTube/yt-dlp。对标批量文字转录用MLX未量化large-v3；需要精确停顿/词级真值仍用whisper-timestamped large-v3，实际输入/执行入口按workflow现行合同读取，不把MLX当停顿真值，避免Torch MPS异常。
 - schema 2 的①由 `laohan-xuanti` 唯一主写 signals/candidates/source-health 与 `00-选题.*`；`laohan-douyinsousuo` 是可独立调用的 OpenCLI 只读取证 adapter，只写抖音证据，两者不合并、不做 programmatic skill-to-skill 调用。`screening_summary` 在同一个 candidates 文件内留下全部 signals→8—12 longlist（不足8个时全部）→短名单链路，不新增节点或第二套打分器。①至少比较两个候选，唯一 SELECTED 必须绑定 PRIMARY；平台可用时再绑定 PLATFORM_SIGNAL，平台预检/查询失败则 `platform_alignment` 与 `content_gap` 均可 `UNAVAILABLE`，不单独阻塞。历史 OpenCLI 1.8.6 记录中，`douyin search` 只有结果样本，`hashtag hot` 是全站热点，`hashtag search` 实测失败且 `hot --keyword` 不能可靠过滤，禁止反推搜索量、供给总量、增长或内容缺口。source health 仍覆盖 `DISCOVERY|DOUYIN_SEARCH|PRIMARY_PROOF` 并绑定本期结果 SHA；每个 metric key 都有正整数 T+N/DAY、方向、基线和抖音创作者中心来源。`opencli hackernews top` 是当前命令，禁止 `hackernews hot`。不得为①安装 TrendRadar/RSSHub/Obsei 或另一套浏览器/爬虫；外部项目只作设计参考。`laohan-fengmianqiuzhi` v1.21.6默认使用秋芝03KV视觉系统，从45套词典选择1个语义最匹配模板，只生成同一方案的3:4、4:3、16:9三张真实尺寸封面；不生成候选排名、额外9:16母版、排字脚本或评分流程。
 - `laohan-chuangzuo` 当前方法以视频项目六步法与本skill为准：自然稿长、作者语域，无人味数量配额；Sepia融入共同六步创作。三稿与正式稿使用同一研究验收和content-units-v2创作检查，待选择只是交付阶段，旧轻合同退役；不冒充②完成或提前正式制作。
-- 上游 Cheat 的 prediction anatomy 现统一为所有 calibration 阶段都写 7 组件、bucket、概率、中枢与反事实；cold-start 只降低 Confidence、拉平分布。工作流 `AUTONOMOUS_RUN` 可用 `Review Mode: AUTONOMOUS_AGENT_PROXY`，但不得伪造 Jeffrey 确认或用户覆盖。生产期与下一动作只从视频项目STATUS读取；不从技能仓历史示例恢复旧期。
+- 新期在拍摄和发布前冻结预测，另存修订；发布后的固定窗口实绩另作对照。冷启动明确标注。每期实际状态由视频项目 STATUS 维护。
 
 ## Skill 维护
 

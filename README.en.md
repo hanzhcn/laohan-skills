@@ -145,7 +145,7 @@ You: 检测违规 / 检查有没有违规词 / 发之前帮我看看
 
 > *"Bad views, but no idea what to change."*
 
-Calibration adapter that wires an episode into the upstream cheat-on-content engine: 6-dimension scoring (title searchability / operability & effect verification / duration fit / collection value / hook strength / ending completeness) + view prediction + post-mortem advice. The scoring engine is not in this repo and must be installed separately.
+Independent seven-dimension blind review for tutorial and opinion scripts. Freeze a pre-publication forecast, then compare it with measured results at the registered observation window.
 
 ```
 You: 校准打分 / 帮我打分 / 预测一下播放量
@@ -278,7 +278,7 @@ Mac + Windows installer packages. Install and use directly. Based on MITM proxy 
 
 ## Prerequisites
 
-> [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex](https://developers.openai.com/codex/), or [OpenClaw](https://github.com/openclaw/openclaw) is all you need to install the pack. Some skills need the optional tools below, and laohan-jiaozhun also needs the upstream cheat-on-content engine (not in this repo).
+> [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex](https://developers.openai.com/codex/), or [OpenClaw](https://github.com/openclaw/openclaw) is all you need to install the pack. Some skills need the optional tools below.
 
 | Tool | Install | Enhances which skills |
 |------|---------|----------------------|
@@ -293,7 +293,7 @@ Mac + Windows installer packages. Install and use directly. Based on MITM proxy 
 
 > This table lists common enhancements only; other tools in the fallback chain are documented in each skill and installed on demand.
 
-Skills that commonly need no extra dependencies: laohan-xuanti · laohan-weigui · laohan-shencha · laohan-gengxin · laohan-jiaocheng · laohan-chushicodex · laohan-fengmianqiuzhi · laohan-fenjingtishici. laohan-jiaozhun requires the upstream cheat-on-content engine (not in this repo). laohan-fengmianzhuzige requires the Remotion runtime, a local Python vision environment (rembg/onnxruntime), and ffmpeg. laohan-douyinsousuo reuses the installed opencli and no longer ships a Python/browser runtime.
+Skills that commonly need no extra dependencies: laohan-xuanti · laohan-weigui · laohan-shencha · laohan-gengxin · laohan-jiaocheng · laohan-chushicodex · laohan-fengmianqiuzhi · laohan-fenjingtishici. laohan-jiaozhun uses an authorized GLM Coding Plan through Claude Code. laohan-fengmianzhuzige requires the Remotion runtime, a local Python vision environment (rembg/onnxruntime), and ffmpeg. laohan-douyinsousuo reuses the installed opencli and no longer ships a Python/browser runtime.
 
 ---
 

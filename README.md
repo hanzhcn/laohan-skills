@@ -149,7 +149,7 @@ laohan-xuanti → laohan-chuangzuo → laohan-weigui → laohan-jiaozhun → lao
 
 > *"播放量不好，但不知道哪里可以改。"*
 
-校准适配器：接入上游 cheat-on-content 的 6 维打分（标题搜索性 / 可操作性与效果验证 / 时长适配 / 收藏价值 / 钩子强度 / 结尾完整度）+ 播放量预测 + 复盘建议。评分引擎不在本仓，需另行安装。
+用教程或观点原生准则做独立七维盲评，冻结发布前预测并以固定窗口的实绩复盘。使用视频项目的匿名稿与现有受支持模型通道。
 
 ```
 你: 校准打分 / 帮我打分 / 预测一下播放量
@@ -296,7 +296,7 @@ Mac + Windows 双平台安装包，装完直接用。基于 MITM 代理拦截视
 
 ## 前置依赖
 
-> 只需 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)、[Codex](https://developers.openai.com/codex/) 或 [OpenClaw](https://github.com/openclaw/openclaw) 即可安装全部技能；部分技能另需下表的可选工具，laohan-jiaozhun 还需上游 cheat-on-content 引擎（不在本仓）。
+> 只需 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)、[Codex](https://developers.openai.com/codex/) 或 [OpenClaw](https://github.com/openclaw/openclaw) 即可安装全部技能；部分技能另需下表的可选工具。
 
 | 工具 | 安装 | 增强哪些技能 |
 |------|------|-------------|
@@ -311,7 +311,7 @@ Mac + Windows 双平台安装包，装完直接用。基于 MITM 代理拦截视
 
 > 本表只列常用增强项；降级链中的其余工具见各 skill 文档，按需安装。
 
-常见无需额外依赖的技能：laohan-xuanti · laohan-weigui · laohan-shencha · laohan-gengxin · laohan-jiaocheng · laohan-chushicodex · laohan-fengmianqiuzhi · laohan-fenjingtishici；laohan-jiaozhun 需配合上游 cheat-on-content 引擎（不在本仓）；laohan-fengmianzhuzige 需 Remotion runtime、本地 Python 视觉环境（rembg/onnxruntime）与 ffmpeg；laohan-douyinsousuo 复用已安装的 opencli，不再自带 Python/浏览器依赖。
+常见无需额外依赖的技能：laohan-xuanti · laohan-weigui · laohan-shencha · laohan-gengxin · laohan-jiaocheng · laohan-chushicodex · laohan-fengmianqiuzhi · laohan-fenjingtishici；laohan-jiaozhun 使用已授权的 GLM Coding Plan 与 Claude Code；laohan-fengmianzhuzige 需 Remotion runtime、本地 Python 视觉环境（rembg/onnxruntime）与 ffmpeg；laohan-douyinsousuo 复用已安装的 opencli，不再自带 Python/浏览器依赖。
 
 ---
 

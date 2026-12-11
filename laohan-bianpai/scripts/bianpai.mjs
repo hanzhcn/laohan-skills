@@ -64,11 +64,6 @@ const readJson = (relative) => {
   return JSON.parse(readFileSync(target, 'utf8'));
 };
 const scriptHash = () => exists('01-口播稿.md') ? createHash('sha256').update(readFileSync(file('01-口播稿.md'))).digest('hex') : null;
-const immutablePrediction = (body) => {
-  const beforeRetro = body.split(/^##\s*复盘\s*$/m)[0];
-  const marker = beforeRetro.match(/^##\s*预测(?:\s|$).*$/m);
-  return marker ? beforeRetro.slice(marker.index) : beforeRetro;
-};
 const nonEmptyFile = (relative) => {
   const target = file(relative);
   return exists(relative) && statSync(target).isFile() && statSync(target).size > 0 && realpathSync(target).startsWith(episodeRealRoot + '/');
@@ -368,69 +363,33 @@ const coverState = () => safely(() => {
   if (missingPlatformCovers.length) return {done: false, reason: `缺秋芝同方案真实尺寸封面：${missingPlatformCovers.join('、')}`};
   return {done: true, reason: singleStyle ? '封面合同已完成：秋芝03KV同一方案的3张真实尺寸封面齐全，映射7个平台用途' : '旧期封面合同已完成：三候选与默认01的3张共享真实封面齐全'};
 }, '封面合同无法读取');
+const blindChecker = join(skillsRoot, 'laohan-jiaozhun/scripts/blind-calibration.mjs');
+const blindRead = (stage) => {
+  const result = spawnSync(process.execPath, [blindChecker, stage, episodeDir], {encoding: 'utf8'});
+  if (result.status !== 0) throw new Error((result.stderr || '独立盲评证据缺失').trim());
+  return JSON.parse(result.stdout);
+};
 const calibrationState = () => safely(() => {
-  if (!exists('03-校准报告.md')) return {done: false, reason: '缺 03-校准报告.md'};
+  if (!nonEmptyFile('03-校准报告.md')) return {done: false, reason: '缺 03-校准报告.md'};
   const report = readFileSync(file('03-校准报告.md'), 'utf8');
-  const frontmatter = report.match(/^---\n([\s\S]*?)\n---/);
-  if (!frontmatter) return {done: false, reason: '03-校准报告.md 缺可验证 frontmatter'};
-  const field = (name) => frontmatter[1].match(new RegExp('^' + name + ':\\s*(.+)\\s*$', 'm'))?.[1]?.trim();
-  const engine = field('calibration_engine');
-  const contentForm = field('content_form');
-  const calibrationRootRef = field('calibration_root');
-  const scoreStatus = field('score_status');
-  const scoreEvidence = field('score_evidence');
-  const predictionStatus = field('prediction_status');
-  const prediction = field('prediction_file');
-  const predictionScriptHash = field('prediction_script_hash');
-  const predictionRevision = field('prediction_revision');
-  const reportScriptHash = field('script_hash');
-  if (engine !== 'cheat-on-content') return {done: false, reason: '校准必须由 cheat-on-content 记录，不能使用旧 laohan-jiaozhun 公式'};
-  if (!['opinion-video', 'tutorial-video'].includes(contentForm)) return {done: false, reason: 'content_form 必须为 opinion-video 或 tutorial-video'};
-  const topic = readJson('00-选题.json');
-  if (topic.schema_version === 2 && topic.content_form !== contentForm) return {done: false, reason: '④ content_form 必须与①选中候选 lane 一致'};
-  if (!calibrationRootRef || !reportScriptHash || reportScriptHash !== scriptHash()) return {done: false, reason: '校准报告必须匹配当前 01-口播稿.md 的 script_hash'};
-  if (scoreStatus !== 'COMPLETE') return {done: false, reason: 'score_status 必须为 COMPLETE'};
-  if (!['PENDING', 'RECORDED'].includes(predictionStatus)) return {done: false, reason: 'prediction_status 必须为 PENDING 或 RECORDED'};
-  const calibrationRoot = resolve(dirname(file('03-校准报告.md')), calibrationRootRef);
-  const expectedRoot = resolve(root, 'calibration', contentForm);
-  const projectRealRoot = realpathSync(root);
-  if (calibrationRoot !== expectedRoot || !existsSync(expectedRoot) || realpathSync(calibrationRoot) !== realpathSync(expectedRoot) || !realpathSync(calibrationRoot).startsWith(projectRealRoot + '/')) return {done: false, reason: 'calibration_root 必须指向项目内真实 ' + contentForm + ' lane'};
-  if (!existsSync(join(calibrationRoot, '.cheat-state.json'))) return {done: false, reason: '校准目录缺 .cheat-state.json: ' + calibrationRoot};
-  const scoreEvidencePath = resolve(calibrationRoot, scoreEvidence || '');
-  if (!scoreEvidence || scoreEvidence.includes('..') || !existsSync(scoreEvidencePath) || !realpathSync(scoreEvidencePath).startsWith(realpathSync(calibrationRoot) + '/')) return {done: false, reason: '校准报告必须引用 lane 内 score_evidence'};
-  const scoreProof = JSON.parse(readFileSync(scoreEvidencePath, 'utf8'));
-  const scoreOutputPath = resolve(calibrationRoot, scoreProof.score_output || '');
-  const scoreStateSnapshot = resolve(calibrationRoot, scoreProof.lane_state_snapshot || '');
-  if (scoreProof.episode !== basename(episodeDir) || scoreProof.command !== 'cheat-score' || scoreProof.script_hash !== scriptHash() || !scoreProof.lane_state_snapshot || scoreProof.lane_state_snapshot.includes('..') || !existsSync(scoreStateSnapshot) || !realpathSync(scoreStateSnapshot).startsWith(realpathSync(calibrationRoot) + '/') || createHash('sha256').update(readFileSync(scoreStateSnapshot)).digest('hex') !== scoreProof.lane_state_snapshot_sha256 || !scoreProof.score_output || scoreProof.score_output.includes('..') || !existsSync(scoreOutputPath) || !realpathSync(scoreOutputPath).startsWith(realpathSync(calibrationRoot) + '/') || createHash('sha256').update(readFileSync(scoreOutputPath)).digest('hex') !== scoreProof.score_output_sha256) return {done: false, reason: 'score_evidence 未绑定本期当前稿和 score 时点的 lane 状态快照'};
-  const scoreOutput = readFileSync(scoreOutputPath, 'utf8');
-  const payloadText = [...scoreOutput.matchAll(/```json\s*([\s\S]*?)```/g)].map((match) => match[1].trim()).find((text) => { try { return JSON.parse(text)?.dimensions; } catch { return false; } });
-  const payload = payloadText ? JSON.parse(payloadText) : null;
-  const snapshotState = JSON.parse(readFileSync(scoreStateSnapshot, 'utf8'));
-  const dimensions = payload?.dimensions && Object.values(payload.dimensions);
-  const expectedEvidenceLevel = Number(snapshotState.calibration_samples || 0) === 0 ? 'COLD_START_DIAGNOSTIC' : 'CALIBRATED';
-  if (!payloadText || createHash('sha256').update(payloadText).digest('hex') !== scoreProof.score_payload_sha256 || payload.script_hash !== scriptHash() || payload.rubric_version !== snapshotState.rubric_version || !Array.isArray(dimensions) || !dimensions.length || !dimensions.every((item) => Number.isFinite(item?.score) && item.score >= 0 && item.score <= 5 && typeof item.reason === 'string' && item.reason.trim()) || payload.input_status?.any_other_file_read !== false || payload.self_check?.any_contamination_signal !== false || payload.refusal != null || scoreProof.evidence_level !== expectedEvidenceLevel) return {done: false, reason: 'score_evidence 缺合法原始隔离评分 JSON，或存在污染/拒评/冷启动标记错误'};
-  const state = JSON.parse(readFileSync(join(calibrationRoot, '.cheat-state.json'), 'utf8'));
-  if (state.content_form !== contentForm) return {done: false, reason: 'lane 的 content_form 与报告不一致'};
-  if (predictionStatus === 'RECORDED') {
-    if (!prediction || prediction === 'null' || prediction.includes('..') || !existsSync(join(calibrationRoot, prediction))) return {done: false, reason: '盲预测已标 RECORDED 但 prediction_file 不存在'};
-    if (!exists('03-预测证据.json')) return {done: false, reason: '缺 03-预测证据.json'};
-    const proof = readJson('03-预测证据.json');
-    const predictionPath = join(calibrationRoot, prediction);
-    const laneScriptPath = join(calibrationRoot, proof.lane_script_path || '');
-    const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
-    const predictionSectionHash = createHash('sha256').update(immutablePrediction(readFileSync(predictionPath, 'utf8'))).digest('hex');
-    if (proof.script_hash !== scriptHash() || proof.prediction_file !== prediction || proof.prediction_section_sha256 !== predictionSectionHash
-      || proof.prediction_revision !== predictionRevision || predictionScriptHash !== scriptHash() || !proof.prediction_revision || !existsSync(laneScriptPath) || !realpathSync(predictionPath).startsWith(realpathSync(calibrationRoot) + '/') || !realpathSync(laneScriptPath).startsWith(realpathSync(calibrationRoot) + '/') || sha(laneScriptPath) !== scriptHash()) {
-      return {done: false, reason: '预测证据未绑定当前稿、预测文件或 lane 稿件快照'};
-    }
-    return {done: true, scoreDone: true, predictionStatus, phase: 'COMPLETE', reason: contentForm + ' score 与盲预测已落盘；' + expectedEvidenceLevel};
+  const field = name => report.match(new RegExp('^' + name + ': +([^\\n]+)$', 'm'))?.[1]?.trim();
+  const score = blindRead('check-score');
+  if (field('calibration_engine') !== 'laohan-jiaozhun' || field('score_status') !== 'COMPLETE' ||
+      field('script_hash') !== score.script_sha256 || field('content_form') !== score.content_form) {
+    return {done: false, reason: '评分报告必须绑定当前独立回执、稿件与 lane'};
   }
-  return {done: false, scoreDone: true, predictionStatus, phase: 'PARTIAL', reason: contentForm + ' score 已落盘（PARTIAL，' + expectedEvidenceLevel + '），等待⑤后写盲预测'};
-}, '03-校准报告.md 无法读取');
+  if (field('prediction_status') === 'PENDING')
+    return {done: false, scoreDone: true, predictionStatus: 'PENDING', phase: 'PARTIAL', reason: '独立盲评已登记，等待⑤与预测冻结'};
+  const frozen = blindRead('check-prediction');
+  const proof = readJson('03-预测证据.json');
+  if (field('prediction_status') !== 'RECORDED' || proof.prediction_sha256 !== frozen.prediction_sha256 || proof.script_sha256 !== score.script_sha256)
+    return {done: false, reason: '冻结预测未绑定当前稿和业务登记'};
+  return {done: true, scoreDone: true, predictionStatus: 'RECORDED', phase: 'COMPLETE', reason: '独立盲评与冻结预测均通过'};
+}, '独立校准证据未通过');
 const deepScanState = () => safely(() => {
   const review = conclusionState('04-深扫报告.md', '04-深扫报告.md', 'review_status', ['unresolved_issue_count']);
   if (!review.done) return review;
-  if (readJson('00-编排/vendor-preflight.json').schema_version !== 5) return {done: false, reason: '历史期仅回读原验收；继续本流程须明确迁移'};
+  if (readJson('00-编排/vendor-preflight.json').schema_version !== 6) return {done: false, reason: '历史期仅回读原验收；继续本流程须明确迁移'};
   const scriptReview = spawnSync(process.execPath, [scriptReviewChecker, episodeDir], {encoding: 'utf8'});
   if (scriptReview.status !== 0) return {done: false, reason: (scriptReview.stderr || '自研口播审读校验失败').trim()};
   const facts = conclusionState('04-事实核验.md', '04-事实核验.md', 'fact_check_status', ['contradicted_count', 'unverifiable_count']);
@@ -766,23 +725,15 @@ const publishState = () => safely(() => {
       return {done: false, reason: '可选 platform-display-evidence 存在时必须绑定本期展示证据、标题、封面、final 与 MATCHED 人工核对'};
     }
   }
-  if (!exists('12-发布/cheat-publish-evidence.json') || !exists('03-预测证据.json')) return {done: false, reason: '缺 cheat-publish 与本期预测/发布事实绑定证据'};
-  const evidence = readJson('12-发布/cheat-publish-evidence.json');
-  const proof = readJson('03-预测证据.json');
-  const report = readFileSync(file('03-校准报告.md'), 'utf8');
-  const form = report.match(/^content_form:\s*(.+)\s*$/m)?.[1]?.trim();
-  const lane = resolve(root, 'calibration', form || '');
-  const predictionPath = resolve(lane, proof.prediction_file || '');
-  if (!existsSync(predictionPath) || !realpathSync(predictionPath).startsWith(realpathSync(lane) + '/')) return {done: false, reason: 'cheat-publish 对应 lane/prediction 不存在'};
-  const prediction = readFileSync(predictionPath, 'utf8');
-  if (evidence.lane_state_snapshot !== '12-发布/cheat-state-publish-snapshot.json' || !exists(evidence.lane_state_snapshot)) return {done: false, reason: '缺 cheat-publish 时点的 lane state 快照'};
-  if (evidence.prediction_snapshot !== '12-发布/prediction-publish-snapshot.md' || !exists(evidence.prediction_snapshot)) return {done: false, reason: '缺 cheat-publish 时点的 prediction 快照'};
-  const stateSnapshot = readJson(evidence.lane_state_snapshot);
-  const predictionSnapshot = readFileSync(file(evidence.prediction_snapshot), 'utf8');
-  const header = (name) => prediction.match(new RegExp(`^\\*\\*${name}\\*\\*:\\s*(.+)\\s*$`, 'mi'))?.[1]?.trim();
-  const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
-  const snapshotHeader = (name) => predictionSnapshot.match(new RegExp(`^\\*\\*${name}\\*\\*:\\s*(.+)\\s*$`, 'mi'))?.[1]?.trim();
-  if (evidence.episode !== basename(episodeDir) || evidence.prediction_file !== proof.prediction_file || evidence.url !== record.url || String(evidence.aweme_id) !== String(record.aweme_id) || Date.parse(evidence.published_at) !== Date.parse(record.published_at) || evidence.prediction_section_sha256 !== proof.prediction_section_sha256 || createHash('sha256').update(immutablePrediction(prediction)).digest('hex') !== proof.prediction_section_sha256 || evidence.prediction_snapshot_sha256 !== hash(file(evidence.prediction_snapshot)) || createHash('sha256').update(immutablePrediction(predictionSnapshot)).digest('hex') !== proof.prediction_section_sha256 || evidence.lane_state_snapshot_sha256 !== hash(file(evidence.lane_state_snapshot)) || header('Platform') !== 'douyin' || header('URL') !== record.url || header('Aweme ID') !== String(record.aweme_id) || Date.parse(header('Published at')) !== Date.parse(record.published_at) || snapshotHeader('Platform') !== 'douyin' || snapshotHeader('URL') !== record.url || snapshotHeader('Aweme ID') !== String(record.aweme_id) || Date.parse(snapshotHeader('Published at')) !== Date.parse(record.published_at) || stateSnapshot.last_published_file !== proof.prediction_file || String(stateSnapshot.last_published_platform_id) !== String(record.aweme_id) || !stateSnapshot.pending_retros?.includes(proof.prediction_file)) return {done: false, reason: 'cheat-publish evidence/header/state 未绑定当前发布事实'};
+  if (!exists('12-发布/calibration-publish-evidence.json')) return {done: false, reason: '缺本期发布与校准绑定回执'};
+  const evidence = readJson('12-发布/calibration-publish-evidence.json');
+  const prediction = blindRead('check-prediction');
+  if (evidence.episode !== basename(episodeDir) || evidence.platform !== record.platform ||
+      evidence.script_sha256 !== prediction.script_sha256 || evidence.prediction_file !== prediction.prediction_file ||
+      evidence.prediction_sha256 !== prediction.prediction_sha256 || evidence.frozen_at !== prediction.frozen_at ||
+      Date.parse(record.published_at) <= Date.parse(prediction.frozen_at) || evidence.final_sha256 !== finalHash ||
+      evidence.aweme_id !== record.aweme_id || evidence.published_at !== record.published_at ||
+      evidence.publish_record_sha256 !== shaPath(file('12-发布/publish-record.json'))) return {done:false, reason:'发布回执未绑定原冻结预测、作品与发布记录'};
   return {done: true, reason: '抖音发布已登记'};
 }, 'publish-record.json 无法读取');
 const jsonLines = (relative) => {
@@ -824,30 +775,27 @@ const commentState = () => safely(() => {
   if (/^评论数据状态:\s*UNAVAILABLE$/m.test(insights) && !/^失败原因:\s*.+$/m.test(insights)) {
     return {done: false, reason: '评论不可用时必须写失败原因'};
   }
-  if (!exists('14-评论/retro-handoff.json')) return {done: false, reason: '缺 cheat-retro 交接证据 retro-handoff.json'};
+  if (!exists('14-评论/retro-handoff.json')) return {done: false, reason: '缺自研复盘交接证据 retro-handoff.json'};
   const retro = readJson('14-评论/retro-handoff.json');
-  const proof = readJson('03-预测证据.json');
+  const reveal = blindRead('check-reveal');
   const publish = readJson('12-发布/publish-record.json');
-  const sha = (relative) => createHash('sha256').update(readFileSync(file(relative))).digest('hex');
-  const report = readFileSync(file('03-校准报告.md'), 'utf8');
-  const form = report.match(/^content_form:\s*(.+)\s*$/m)?.[1]?.trim();
-  const predictionPath = resolve(root, 'calibration', form || '', proof.prediction_file || '');
-  const rubricMemoPath = resolve(root, 'calibration', form || '', 'rubric-memo.md');
+  const sha = relative => shaPath(file(relative));
   const commentsHash = exists('14-评论/comments.jsonl') ? sha('14-评论/comments.jsonl') : null;
-  const rubricHash = existsSync(rubricMemoPath) ? createHash('sha256').update(readFileSync(rubricMemoPath)).digest('hex') : null;
-  const predictionBody = existsSync(predictionPath) ? readFileSync(predictionPath, 'utf8') : '';
-  const [, retroSection = ''] = predictionBody.split(/^##\s*复盘\s*$/m);
-  const predictionAfterRetroHash = predictionBody ? createHash('sha256').update(predictionBody).digest('hex') : null;
   const hypotheses = retro.feedback_hypotheses;
   const ids = new Set();
-  const validHypotheses = Array.isArray(hypotheses) && hypotheses.length > 0 && hypotheses.every((item) => {
+  const validHypotheses = Array.isArray(hypotheses) && (hypotheses.length > 0 || (retro.conclusion_level === 'OBSERVATION' && Boolean(retro.insufficiency_reason?.trim()))) && hypotheses.every((item) => {
     if (!item || typeof item.hypothesis_id !== 'string' || !item.hypothesis_id.trim() || ids.has(item.hypothesis_id) || typeof item.intervention !== 'string' || !item.intervention.trim() || typeof item.expected_metric !== 'string' || !item.expected_metric.trim() || typeof item.observation_window !== 'string' || !/^T\+\d+$/.test(item.observation_window) || !['OPEN', 'SUPPORTED', 'REJECTED', 'INCONCLUSIVE'].includes(item.status) || !['①', '④'].includes(item.feedback_target)) return false;
     ids.add(item.hypothesis_id);
     return true;
   });
   const upgradeEvidence = retro.conclusion_level !== 'UPGRADE_EVIDENCE' || (Array.isArray(retro.evidence_episode_ids) && new Set(retro.evidence_episode_ids).size >= 2 && retro.evidence_episode_ids.every((id) => typeof id === 'string' && id.trim()) && typeof retro.comparison_note === 'string' && retro.comparison_note.trim());
-  if (retro.status !== 'COMPLETE' || !['OBSERVATION', 'HYPOTHESIS', 'UPGRADE_EVIDENCE'].includes(retro.conclusion_level) || !validHypotheses || !upgradeEvidence || retro.episode !== basename(episodeDir) || retro.aweme_id !== publish.aweme_id || retro.prediction_file !== proof.prediction_file || !predictionBody || createHash('sha256').update(immutablePrediction(predictionBody)).digest('hex') !== proof.prediction_section_sha256 || retroSection.trim().length < 20 || /待填|TODO/i.test(retroSection) || retro.prediction_after_retro_sha256 !== predictionAfterRetroHash || !rubricHash || retro.rubric_memo_sha256 !== rubricHash || retro.snapshots_sha256 !== sha('13-数据/snapshots.jsonl') || retro.insights_sha256 !== sha('14-评论/insights.md') || retro.comments_sha256 !== commentsHash || !retro.completed_at || Number.isNaN(Date.parse(retro.completed_at))) return {done: false, reason: 'retro-handoff 必须声明合法结论级别、反馈假设与绑定不可变预测段、真实复盘、rubric-memo、作品、数据和评论证据 SHA'};
-  return {done: true, reason: '评论洞察与 cheat-retro 已登记'};
+  if (retro.status !== 'COMPLETE' || !['OBSERVATION', 'HYPOTHESIS', 'UPGRADE_EVIDENCE'].includes(retro.conclusion_level) || !validHypotheses || !upgradeEvidence ||
+      retro.episode !== basename(episodeDir) || retro.aweme_id !== publish.aweme_id || retro.prediction_sha256 !== reveal.prediction_sha256 ||
+      retro.script_sha256 !== reveal.script_sha256 || retro.observed_at !== reveal.observed.observed_at || retro.actual_plays !== reveal.observed.value ||
+      retro.observation_window !== 'T+' + reveal.forecast.horizon_days || JSON.stringify(retro.forecast) !== JSON.stringify(reveal.forecast) ||
+      retro.snapshots_sha256 !== sha('13-数据/snapshots.jsonl') || retro.insights_sha256 !== sha('14-评论/insights.md') ||
+      retro.comments_sha256 !== commentsHash || !(Date.parse(retro.completed_at) >= Date.parse(retro.observed_at))) return {done:false, reason:'复盘须绑定原预测、固定窗口实绩、评论及结论依据'};
+  return {done: true, reason: '评论洞察与独立预测对照已登记'};
 }, '评论洞察无法读取');
 
 let directProduction = false;
@@ -856,7 +804,7 @@ const steps = [
   {id: '①', name: '选题决策', skill: 'laohan-xuanti（决策主写）+ laohan-douyinsousuo（平台取证）', done: () => topicState().done, output: '00-选题-signals/source-health/candidates + 00-抖音搜索证据.{json,md} + 00-选题.{json,md}'},
   {id: '②', name: '写稿', skill: 'laohan-chuangzuo', done: () => scriptState().done, output: '反向采访 + Jeffrey大纲确认 + 01-口播稿.md + 当前executor合同创作决策 + 本机TTS + validator PASS'},
   {id: '③', name: '违规', skill: 'laohan-weigui', done: () => complianceState().done, output: '02-违规报告.md（当前稿 hash + CLEAR 风险结论）'},
-  {id: '④', name: '校准与盲预测', skill: 'laohan-jiaozhun → cheat-on-content', done: () => calibrationState().done, output: '03-校准报告.md（score、script_hash、lane、盲预测状态）'},
+  {id: '④', name: '校准与盲预测', skill: 'laohan-jiaozhun', done: () => calibrationState().done, output: '03-校准报告.md（score、script_hash、lane、盲预测状态）'},
   {id: '⑤', name: '深扫与事实核验', skill: 'laohan-shencha SCRIPT_REVIEW + CONTENT_CLAIMS', done: () => deepScanState().done, output: '04-深扫报告.md + 04-事实核验.md（均含 script_hash）'},
   {id: '⑥', name: '封面成品', skill: 'laohan-fengmianqiuzhi（prompt）+ registered image provider', done: () => coverState().done, output: '05-封面/cover-prompts.md + 秋芝03KV同一方案的3:4/4:3/16:9三张真实尺寸封面（映射7个发布入口）'},
   {id: 'D1', name: 'V5.1导演初稿', skill: 'laohan-daoyan', done: () => directorDraftState().done, output: '09-导演/director-state.md（director_draft=COMPLETED，director_review=PENDING）'},
@@ -889,7 +837,7 @@ if (command === 'vendors') {
   let previousRecord = null;
   if (original) {
     try { previousRecord = readJson(preflightRelative); } catch {}
-    if (previousRecord?.schema_version !== 5) {
+    if (previousRecord?.schema_version !== 6) {
       console.error('BLOCKED：历史或无效的 vendor preflight 只可回读原验收；继续前须明确迁移，不覆盖旧证据。');
       process.exit(1);
     }
@@ -941,9 +889,8 @@ if (command === 'vendors') {
       return {state: 'READY_PINNED_LOCAL', head: pinned[1]};
     };
     const laohanSkills = vendorInfo('LAOHAN_SKILLS');
-    const cheat = vendorInfo('CHEAT');
-    if (!laohanSkills || !cheat) {
-      console.error('BLOCKED：vendor 检查未返回可冻结的 laohan-skills/Cheat 状态与完整 HEAD SHA。');
+    if (!laohanSkills) {
+      console.error('BLOCKED：vendor 检查未返回可冻结的 laohan-skills 状态与完整 HEAD SHA。');
       process.exit(1);
     }
     const dependency = spawnSync(process.execPath, [dependencyChecker, '--json'], {encoding: 'utf8'});
@@ -960,11 +907,10 @@ if (command === 'vendors') {
     }
     const sameInputs = previousRecord
       && previousRecord.laohan_skills_head_sha === laohanSkills.head
-      && previousRecord.cheat_head_sha === cheat.head
       && previousRecord.runtime_lock_sha256 === shaPath(runtimeLock)
       && previousRecord.dependency_preflight?.fingerprint_sha256 === dependencyPreflight.fingerprint_sha256;
     if (frozenVendor && !sameInputs) {
-      console.error('BLOCKED：VENDOR_OR_DEPENDENCY_DRIFT。进行中的 episode 只能续用原 schema 5 冻结值，不能迁移或猜填。');
+      console.error('BLOCKED：VENDOR_OR_DEPENDENCY_DRIFT。进行中的 episode 只能续用原 schema 6 冻结值，不能迁移或猜填。');
       process.exit(1);
     }
     if (sameInputs && !frozenVendor) {
@@ -978,10 +924,10 @@ if (command === 'vendors') {
       mkdirSync(preflightDir, {recursive: true});
       const candidate = join(preflightDir, '.vendor-preflight-' + randomUUID() + '.json');
       const record = {
-        schema_version: 5, status: 'READY', source_scope: 'FROZEN_ON_RESUME',
+        schema_version: 6, status: 'READY', source_scope: 'FROZEN_ON_RESUME',
         runtime_lock_sha256: shaPath(runtimeLock), checked_at: new Date().toISOString(),
         laohan_skills_state: laohanSkills.state, laohan_skills_head_sha: laohanSkills.head,
-        cheat_state: cheat.state, cheat_head_sha: cheat.head, dependency_preflight: dependencyPreflight,
+        dependency_preflight: dependencyPreflight,
       };
       writeFileSync(candidate, JSON.stringify(record, null, 2) + '\n', {flag: 'wx', mode: 0o600});
       try {
@@ -1077,7 +1023,7 @@ let next = states.find(routeIncomplete);
 const contentPrefixDone = importedContentPrefix || states.slice(0, 3).every((step) => step.done);
 if (!importedContentPrefix && contentPrefixDone && calibration.scoreDone && !deepScan.done) next = states[4];
 if (!importedContentPrefix && contentPrefixDone && calibration.scoreDone && deepScan.done && calibration.predictionStatus !== 'RECORDED') {
-  next = {...states[3], name: '最终盲预测', skill: 'laohan-jiaozhun → cheat-on-content cheat-predict', output: '03-校准报告.md（prediction_status=RECORDED）'};
+  next = {...states[3], name: '最终盲预测', skill: 'laohan-jiaozhun', output: '03-校准报告.md（prediction_status=RECORDED）'};
 }
 if (!importedContentPrefix && contentPrefixDone && calibration.done && deepScan.done && calibration.predictionStatus === 'RECORDED') {
   next = states.slice(5).find(routeIncomplete);

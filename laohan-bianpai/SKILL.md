@@ -1,6 +1,6 @@
 ---
 name: laohan-bianpai
-version: "1.26.0"
+version: "1.27.0"
 description: 原生Remotion口播工作流编排器。MotionGit模板任务先分流laohan-motion；原生路线根据episode产物识别当前步骤、验证前置gate并给出下一步skill。Use when 用户说工作流下一步、检查本期进度、编排这期视频、当前做到哪、验证episode、开始下一环节。
 ---
 
@@ -24,7 +24,7 @@ description: 原生Remotion口播工作流编排器。MotionGit模板任务先�
 # 当前状态、缺失产物、唯一下一步
 node ~/Documents/laohan-skills/laohan-bianpai/scripts/bianpai.mjs status --episode episodes/<slug>
 
-# 先检查老韩 Skills / Cheat 上游；只在新 episode 前或独立维护窗口同步
+# 先检查老韩 Skills 上游；只在新 episode 前或独立维护窗口同步
 node ~/Documents/laohan-skills/laohan-bianpai/scripts/bianpai.mjs vendors --episode episodes/<slug>
 node ~/Documents/laohan-skills/laohan-bianpai/scripts/bianpai.mjs vendors --episode episodes/<slug> --sync
 
@@ -44,7 +44,7 @@ node ~/Documents/laohan-skills/laohan-bianpai/scripts/bianpai.mjs check --episod
 
 ## 工作流
 
-1. 恢复工作先运行 `vendors`。它把当时可用 vendor 的状态和完整 HEAD SHA 写入 schema 5 `FROZEN_ON_RESUME`；进行中 episode 只能在两方 HEAD 与原冻结值一致时续用，旧预检仅供历史回读或明确迁移，不能用当前 HEAD 重签。`--sync` 只会在新 episode 前或独立维护窗口、Cheat 工作树干净、活动 lane 没有 schema migration 时更新。新期和只读复核统一使用工作流的 `--new-episode` 判据，接受 `UP_TO_DATE`、`READY_LOCAL_AHEAD` 或经同步器校验并同时返回完整本地、远端 SHA 的 `READY_PINNED_LOCAL`。干净落后与明确批准的 Cheat 分歧由该同步器区分。已存在的有效同输入回执保留原时间和内容。schema 2 episode 还必须通过 `00-编排/executor-lock.json`；registry/runtime lock 漂移时不得刷新 preflight 掩盖执行器变化。
+1. 恢复工作先运行 `vendors`，冻结 schema 6 的老韩 Skills HEAD、本机依赖与工作流锁。新期按项目 `--new-episode` 判据检查。进行中只续用同一输入的原回执，旧期只读；同步只能在新期开工前或独立维护窗口进行。schema 2 episode 另须通过 executor lock。
    已存在且通过机械核验的 `00-编排/supersession-record.json` 必须优先返回 `SUPERSEDED`，不得继续 vendors/status/next/check，也不得用新 lock 覆盖旧 lock。
 2. 读取 `episode-config.json`，先运行 config gate。失败时停在①之前，不路由任何内容或生产步骤。
 3. 按①—⑭检查标准产物，并在⑥与⑦之间检查V5.1导演初稿`D1`和最终复审`D2`。新episode默认 `CODEX_DIRECT + Remotion`，媒体窗口归属固定如下（数字人×Motion模板路线2026-10-27起为正式路线但不建episode、不走本①—⑭链，分流见「不适用」节）：

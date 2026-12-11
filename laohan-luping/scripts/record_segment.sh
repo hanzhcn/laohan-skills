@@ -1,7 +1,7 @@
 #!/bin/bash
-# 单独录制 cheat 评分段
+# 单独录制 自研独立盲评段
 #
-# 使用方法：bash cheat_only.sh
+# 使用方法：bash record_segment.sh
 # 1. 全屏 Ghostty（Cmd+Enter）
 # 2. 跑这个脚本
 # 3. 手别碰，等着就行
@@ -17,11 +17,11 @@ SCREEN_INDEX="${1:-3}"
 WORK_DIR="$(mktemp -d "$OUTPUT_DIR/.recording.XXXXXXXX")"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)_${WORK_DIR##*.}"
 RAW_FILE="$WORK_DIR/source.mp4"
-MP4_FILE="$OUTPUT_DIR/cheat_segment_${TIMESTAMP}.mp4"
-SESSION="cheat_${TIMESTAMP}"
+MP4_FILE="$OUTPUT_DIR/calibration_segment_${TIMESTAMP}.mp4"
+SESSION="calibration_${TIMESTAMP}"
 
 echo "============================================"
-echo "  Cheat 评分单独录制"
+echo "  独立盲评单独录制"
 echo "============================================"
 echo ""
 read -p "全屏后按回车开始..."
@@ -78,7 +78,7 @@ tmux new-session -d -s "$SESSION" -x 200 -y 50 -c "$WORK_DIR" claude
 (
   trap 'tmux kill-session -t "$SESSION" 2>/dev/null || true' EXIT
   sleep 20
-  tmux send-keys -t "$SESSION" "帮我预测" Enter
+  tmux send-keys -t "$SESSION" "演示 laohan-jiaozhun 的七维盲评与预测冻结步骤，用合成示例，不外发或登记真实稿件" Enter
 
   # 等 claude 完成（最多3分钟）
   waited=0
@@ -116,7 +116,7 @@ tmux new-session -d -s "$SESSION" -x 200 -y 50 -c "$WORK_DIR" claude
 SENDER_PID=$!
 
 echo ""
-echo ">>> Claude Code 启动中，自动发「帮我预测」..."
+echo ">>> Claude Code 启动中，自动发「演示 laohan-jiaozhun 的七维盲评与预测冻结步骤，用合成示例，不外发或登记真实稿件」..."
 echo ""
 
 tmux attach -t "$SESSION" || true

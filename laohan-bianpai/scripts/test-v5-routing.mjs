@@ -127,7 +127,7 @@ try {
     return result.stdout.split('\n').find((line) => line.startsWith('- [ ] ⑭')) || result.stdout;
   };
   for (const source of ['tikhub', 'manual', 'douyin-session']) {
-    assert.match(checkCommentSource(source), /缺 cheat-retro 交接证据/);
+    assert.match(checkCommentSource(source), /缺自研复盘交接证据/);
   }
   for (const source of [null, 'unregistered']) {
     assert.match(checkCommentSource(source), /登记来源/);

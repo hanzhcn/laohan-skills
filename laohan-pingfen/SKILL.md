@@ -12,7 +12,7 @@ description: 视频爆款评分与自校准闭环。发布前对成片发布包�
 ## 触发 / 反触发
 
 - 触发：视频制作完成交付发布包时（预评）；48h/7d 数据回收后（实评）；复盘任务中对比预测与实际（校准）；用户要求给已发布视频补评/全量评分。
-- 反触发：稿子层 rubric 评分走 cheat-on-content（cheat-predict/cheat-score，评的是**稿件潜力**）；laohan-pingfen 只评**成片发布包与线上表现**，两层互补不互代。episode 接 cheat 校准 lane 的路由归 laohan-jiaozhun。
+- 稿件潜力交 laohan-jiaozhun 作独立盲评。laohan-pingfen 只评成片发布包与线上表现。
 
 ## 输入 / 数据链
 
@@ -27,7 +27,7 @@ description: 视频爆款评分与自校准闭环。发布前对成片发布包�
 评分对象 = 发布包（标题+封面+成片+文案），rubric 真源 `references/scoring-rubric.md`（版本化，当前生效版本记录在项目 `docs/ops/pingfen/rubric.json`）。执行者按 rubric 逐维打 0-5 分并留一行理由，`scripts/pingfen.py score` 合成总分与档位。
 
 产出 `docs/ops/pingfen/predictions/<EP>.json`：
-- **immutable**：写入后预测段不可改（发现错只准在 notes 追加勘误，不得改分——防事后作弊，同 cheat-predict 预测段纪律）。
+- **immutable**：写入后预测段不可改（发现错只准在 notes 追加勘误，不得改分——防事后作弊，保留发布前原预测）。
 - 发布包接入：build-pubpk 带 score_report；飞书交付消息附评分行。
 
 ### 2. ACTUAL — 发布后实际分
