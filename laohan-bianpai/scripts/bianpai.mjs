@@ -886,10 +886,10 @@ if (command === 'vendors') {
     process.exit(1);
   }
   const originalHash = original ? shaPath(preflightPath) : null;
+  let previousRecord = null;
   if (original) {
-    let previousSchema;
-    try { previousSchema = readJson(preflightRelative).schema_version; } catch {}
-    if (previousSchema !== 5) {
+    try { previousRecord = readJson(preflightRelative); } catch {}
+    if (previousRecord?.schema_version !== 5) {
       console.error('BLOCKED：历史或无效的 vendor preflight 只可回读原验收；继续前须明确迁移，不覆盖旧证据。');
       process.exit(1);
     }
@@ -921,15 +921,24 @@ if (command === 'vendors') {
       console.error('BLOCKED：原 vendor preflight 无效或已漂移，不能刷新。\n' + (existing.stderr || existing.stdout || '').trim());
       process.exit(1);
     }
-    frozenVendor = readJson(preflightRelative);
+    frozenVendor = previousRecord;
   }
-  const result = spawnSync('bash', [vendorSync, syncVendors ? '--apply' : '--check'], {encoding: 'utf8'});
+  // Use the same read-only topology and pinned-revision gate as episode creation.
+  const result = spawnSync('bash', [vendorSync, syncVendors ? '--apply' : '--new-episode'], {encoding: 'utf8'});
   process.stdout.write(result.stdout);
   process.stderr.write(result.stderr);
   if (result.status === 0) {
     const vendorInfo = (name) => {
-      const match = result.stdout.match(new RegExp('^' + name + '=(UP_TO_DATE|READY_LOCAL_AHEAD)\\s+head=([a-f0-9]{40,64})$', 'm'));
-      return match ? {state: match[1], head: match[2]} : null;
+      const rows = result.stdout.split(/\r?\n/).filter(row => row.startsWith(name + '='));
+      if (rows.length !== 1) return null;
+      const sha = '(?:[a-f0-9]{40}|[a-f0-9]{64})';
+      const descriptor = rows[0].slice(name.length + 1);
+      const ready = new RegExp('^(UP_TO_DATE|READY_LOCAL_AHEAD) head=(' + sha + ')$').exec(descriptor);
+      if (ready) return {state: ready[1], head: ready[2]};
+      const pinned = new RegExp('^READY_PINNED_LOCAL head=(' + sha + ') remote=(' + sha + ')$').exec(descriptor);
+      if (!pinned || pinned[1].length !== pinned[2].length || pinned[1] === pinned[2]) return null;
+      // Only the locked vendor script decides which clean behind/diverged commits are admissible.
+      return {state: 'READY_PINNED_LOCAL', head: pinned[1]};
     };
     const laohanSkills = vendorInfo('LAOHAN_SKILLS');
     const cheat = vendorInfo('CHEAT');
@@ -949,11 +958,23 @@ if (command === 'vendors') {
       console.error('BLOCKED：必需的本机生产依赖与指纹缺失。');
       process.exit(1);
     }
-    if (frozenVendor && (frozenVendor.laohan_skills_head_sha !== laohanSkills.head || frozenVendor.cheat_head_sha !== cheat.head || frozenVendor.dependency_preflight?.fingerprint_sha256 !== dependencyPreflight.fingerprint_sha256)) {
+    const sameInputs = previousRecord
+      && previousRecord.laohan_skills_head_sha === laohanSkills.head
+      && previousRecord.cheat_head_sha === cheat.head
+      && previousRecord.runtime_lock_sha256 === shaPath(runtimeLock)
+      && previousRecord.dependency_preflight?.fingerprint_sha256 === dependencyPreflight.fingerprint_sha256;
+    if (frozenVendor && !sameInputs) {
       console.error('BLOCKED：VENDOR_OR_DEPENDENCY_DRIFT。进行中的 episode 只能续用原 schema 5 冻结值，不能迁移或猜填。');
       process.exit(1);
     }
-    if (!frozenVendor) {
+    if (sameInputs && !frozenVendor) {
+      const verified = spawnSync(process.execPath, [vendorPreflightVerifier, episodeDir], {encoding: 'utf8'});
+      if (verified.status !== 0) {
+        console.error('BLOCKED：已有预检未通过，保留原记录。\n' + (verified.stderr || verified.stdout || '').trim());
+        process.exit(1);
+      }
+    }
+    if (!sameInputs) {
       mkdirSync(preflightDir, {recursive: true});
       const candidate = join(preflightDir, '.vendor-preflight-' + randomUUID() + '.json');
       const record = {
