@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
-import {mkdirSync,mkdtempSync,readFileSync,realpathSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {test} from 'node:test';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {digest,json,packet} from './native-review.mjs';
 
 const cli=fileURLToPath(new URL('blind-calibration.mjs',import.meta.url));
@@ -44,6 +44,29 @@ test('isolated receipt, forecast revisions and observation boundary', () => {
       return {hash,rec,ledger,transcript,lines};
     }
     const first=sample('先画一格，再查漏。');
+    // Exercise the production review entry with a local counting transport. No credentials or provider request.
+    const spy = join(temp,'transport-spy'), calls = join(temp,'calls.txt');
+    const spyCli = join(spy,'blind-calibration.mjs');
+    write(spyCli,readFileSync(cli));
+    write(join(spy,'native-review.mjs'),
+      "export * from "+JSON.stringify(pathToFileURL(join(dirname(cli),'native-review.mjs')).href)+";\n"+
+      "import {appendFileSync} from 'node:fs'; export function runReview(){appendFileSync("+JSON.stringify(calls)+",'call\\n');throw Error('local counting transport');}");
+    const ref=join(ep,'03-盲评/reviews',first.hash+'.json'), saved=readFileSync(ref);
+    rmSync(ref);write(calls,'');
+    const attempt=()=>spawnSync(process.execPath,[spyCli,'review',ep,'--authorize-external'],{encoding:'utf8',env:{...process.env,HOME:home}});
+    for (const path of ['06-拍摄素材/raw.mp4','06-拍摄素材/shooting-record.json','07-剪辑/clean.mp4','07-剪辑/final.mp4','11-动画/render-manifest.json','12-发布/publish-record.json','12-发布/new-platform-publish-results.jsonl','14-评论/comments.jsonl']) {
+      const artifact=join(ep,path);
+      write(artifact,'synthetic');
+      const result=attempt();
+      assert.equal(result.status,1);
+      assert.equal(readFileSync(calls,'utf8'),'','native calls with '+path);
+      assert.equal(existsSync(ref),false,'no episode receipt may be minted');
+      rmSync(artifact);
+    }
+    put(join(ep,'episode-config.json'),{shooting_contract:{orientation:'landscape',performer_kind:'human'}});
+    assert.match(attempt().stderr,/local counting transport/);
+    assert.equal(readFileSync(calls,'utf8'),'call\n','a draft before filming can request one review');
+    write(ref,saved);
     {const r=run('check-score');assert.equal(r.status,0,r.stderr);}
     put(first.ledger,{...first.rec,producer_session_id:first.rec.request_id});
     assert.notEqual(run('check-score').status,0);
