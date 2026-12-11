@@ -84,7 +84,7 @@ node -e "require('playwright')" 2>/dev/null && echo "playwright OK" || echo "pla
 
 ### 4. 生成录制脚本
 
-基于 `scripts/record_template.sh` 模板生成。模板包含：
+基于 `scripts/record_template.sh` 模板生成。保留模板的录制收尾逻辑：父进程等待原片写完，转码并完整解码核验后才清理本次临时目录。失败时保留原片、报告路径并以非零退出。模板包含：
 - ffmpeg 录屏启动/停止
 - tmux 会话管理（CLI 段）
 - Playwright 浏览器控制（浏览器段）

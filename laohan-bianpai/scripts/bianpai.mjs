@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import {existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync} from 'node:fs';
+import {existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync} from 'node:fs';
 import {basename, dirname, join, resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 
 const args = process.argv.slice(2);
 const command = args.shift();
@@ -42,6 +42,7 @@ const runtimeChecker = join(root, 'scripts/check-workflow-runtime.mjs');
 const runtimeLock = join(root, 'workflow-runtime-lock.json');
 const skillsRoot = resolve(process.env.LAOHAN_SKILLS_ROOT || join(process.env.HOME, 'Documents/laohan-skills'));
 const scriptContractChecker = join(skillsRoot, 'laohan-chuangzuo/scripts/check-script-contract.mjs');
+const scriptReviewChecker = join(skillsRoot, 'laohan-shencha/scripts/check-script-review.mjs');
 const topicContractChecker = join(skillsRoot, 'laohan-xuanti/scripts/check-topic-contract.mjs');
 // 已知校验器通过全部坏档检查、但尚无唯一 AUTO_SELECTED 与最终选题时的固定整行输出。
 // 只认校验器 stderr 首行整行相等：BLOCKED 文本、后续行或 stdout 出现该字样（非法字段或任意 reason 冒充）不得取得计划内状态
@@ -429,8 +430,9 @@ const calibrationState = () => safely(() => {
 const deepScanState = () => safely(() => {
   const review = conclusionState('04-深扫报告.md', '04-深扫报告.md', 'review_status', ['unresolved_issue_count']);
   if (!review.done) return review;
-  const deepScanContent = readFileSync(file('04-深扫报告.md'), 'utf8');
-  if (!/dbs-ai-check/i.test(deepScanContent) || !/dbs-script-flow/i.test(deepScanContent) || !/dbs-resonate/i.test(deepScanContent)) return {done: false, reason: '04-深扫报告.md 必须含 dbs-ai-check / dbs-script-flow / dbs-resonate 诊断段（dbskill 真实执行证据）'};
+  if (readJson('00-编排/vendor-preflight.json').schema_version !== 5) return {done: false, reason: '历史期仅回读原验收；继续本流程须明确迁移'};
+  const scriptReview = spawnSync(process.execPath, [scriptReviewChecker, episodeDir], {encoding: 'utf8'});
+  if (scriptReview.status !== 0) return {done: false, reason: (scriptReview.stderr || '自研口播审读校验失败').trim()};
   const facts = conclusionState('04-事实核验.md', '04-事实核验.md', 'fact_check_status', ['contradicted_count', 'unverifiable_count']);
   if (!facts.done) return facts;
   if (!exists('04-事实主张.json')) return {done: false, reason: '缺 04-事实主张.json'};
@@ -855,7 +857,7 @@ const steps = [
   {id: '②', name: '写稿', skill: 'laohan-chuangzuo', done: () => scriptState().done, output: '反向采访 + Jeffrey大纲确认 + 01-口播稿.md + 当前executor合同创作决策 + 本机TTS + validator PASS'},
   {id: '③', name: '违规', skill: 'laohan-weigui', done: () => complianceState().done, output: '02-违规报告.md（当前稿 hash + CLEAR 风险结论）'},
   {id: '④', name: '校准与盲预测', skill: 'laohan-jiaozhun → cheat-on-content', done: () => calibrationState().done, output: '03-校准报告.md（score、script_hash、lane、盲预测状态）'},
-  {id: '⑤', name: '深扫与事实核验', skill: 'dbs-script-flow + dbs-resonate + 条件 dbs-hook/dbs-ai-check + laohan-shencha', done: () => deepScanState().done, output: '04-深扫报告.md + 04-事实核验.md（均含 script_hash）'},
+  {id: '⑤', name: '深扫与事实核验', skill: 'laohan-shencha SCRIPT_REVIEW + CONTENT_CLAIMS', done: () => deepScanState().done, output: '04-深扫报告.md + 04-事实核验.md（均含 script_hash）'},
   {id: '⑥', name: '封面成品', skill: 'laohan-fengmianqiuzhi（prompt）+ registered image provider', done: () => coverState().done, output: '05-封面/cover-prompts.md + 秋芝03KV同一方案的3:4/4:3/16:9三张真实尺寸封面（映射7个发布入口）'},
   {id: 'D1', name: 'V5.1导演初稿', skill: 'laohan-daoyan', done: () => directorDraftState().done, output: '09-导演/director-state.md（director_draft=COMPLETED，director_review=PENDING）'},
   {id: 'D2', name: 'V5.1最终导演复审', skill: 'laohan-daoyan', done: () => directorReviewState().done, output: '同一director-state.md（director_review=COMPLETED）'},
@@ -874,6 +876,24 @@ const configResult = configCheck();
 let workflowMode = null;
 try { workflowMode = readJson('episode-config.json').workflow_mode; } catch {}
 if (command === 'vendors') {
+  const preflightRelative = '00-编排/vendor-preflight.json';
+  const preflightPath = file(preflightRelative);
+  const preflightDir = dirname(preflightPath);
+  const dirEntry = lstatSync(preflightDir, {throwIfNoEntry: false});
+  const original = lstatSync(preflightPath, {throwIfNoEntry: false});
+  if ((dirEntry && !dirEntry.isDirectory()) || (original && !original.isFile())) {
+    console.error('BLOCKED：本期预检须使用本期实际目录中的普通文件。');
+    process.exit(1);
+  }
+  const originalHash = original ? shaPath(preflightPath) : null;
+  if (original) {
+    let previousSchema;
+    try { previousSchema = readJson(preflightRelative).schema_version; } catch {}
+    if (previousSchema !== 5) {
+      console.error('BLOCKED：历史或无效的 vendor preflight 只可回读原验收；继续前须明确迁移，不覆盖旧证据。');
+      process.exit(1);
+    }
+  }
   if (configResult.status !== 0) {
     console.error('BLOCKED：episode config/executor lock 未通过，不能刷新 vendor preflight。\n' + (configResult.stderr || configResult.stdout).trim());
     process.exit(1);
@@ -881,7 +901,7 @@ if (command === 'vendors') {
   const runtime = spawnSync('node', [runtimeChecker], {encoding: 'utf8'});
   process.stdout.write(runtime.stdout);
   process.stderr.write(runtime.stderr);
-  if (runtime.status) process.exit(runtime.status);
+  if (runtime.status !== 0) process.exit(runtime.status ?? 1);
   if (!existsSync(vendorSync)) {
     console.error('未找到 vendor 同步器: ' + vendorSync);
     process.exit(2);
@@ -892,7 +912,6 @@ if (command === 'vendors') {
   }
   let frozenVendor = null;
   if (exists('01-口播稿.md')) {
-    const preflightRelative = '00-编排/vendor-preflight.json';
     if (!nonEmptyFile(preflightRelative)) {
       console.error('BLOCKED：进行中的 episode 缺原 vendor preflight，不能用当前 HEAD 重建历史冻结值。');
       process.exit(1);
@@ -914,9 +933,8 @@ if (command === 'vendors') {
     };
     const laohanSkills = vendorInfo('LAOHAN_SKILLS');
     const cheat = vendorInfo('CHEAT');
-    const dbskill = vendorInfo('DBSKILL');
-    if (!laohanSkills || !cheat || !dbskill) {
-      console.error('BLOCKED：vendor 检查未返回可冻结的 laohan-skills/Cheat/dbskill 状态与完整 HEAD SHA。');
+    if (!laohanSkills || !cheat) {
+      console.error('BLOCKED：vendor 检查未返回可冻结的 laohan-skills/Cheat 状态与完整 HEAD SHA。');
       process.exit(1);
     }
     const dependency = spawnSync(process.execPath, [dependencyChecker, '--json'], {encoding: 'utf8'});
@@ -927,23 +945,50 @@ if (command === 'vendors') {
     let dependencyPreflight;
     try { dependencyPreflight = JSON.parse(dependency.stdout); }
     catch { console.error('BLOCKED：本机生产依赖未返回合法JSON。'); process.exit(1); }
-    if (frozenVendor && (frozenVendor.laohan_skills_head_sha !== laohanSkills.head || frozenVendor.cheat_head_sha !== cheat.head || frozenVendor.dbskill_head_sha !== dbskill.head || frozenVendor.dependency_preflight?.fingerprint_sha256 !== dependencyPreflight.fingerprint_sha256)) {
-      console.error('BLOCKED：VENDOR_OR_DEPENDENCY_DRIFT。进行中的 episode 只能续用原 schema 4 冻结值，不能迁移或猜填。');
+    if (dependencyPreflight?.status !== 'READY' || !/^[a-f0-9]{64}$/.test(dependencyPreflight?.fingerprint_sha256 || '')) {
+      console.error('BLOCKED：必需的本机生产依赖与指纹缺失。');
       process.exit(1);
     }
-    const preflightDir = file('00-编排');
-    mkdirSync(preflightDir, {recursive: true});
-    writeFileSync(join(preflightDir, 'vendor-preflight.json'), JSON.stringify({schema_version: 4, status: 'READY', source_scope: 'FROZEN_ON_RESUME', runtime_lock_sha256: shaPath(runtimeLock), checked_at: new Date().toISOString(), laohan_skills_state: laohanSkills.state, laohan_skills_head_sha: laohanSkills.head, cheat_state: cheat.state, cheat_head_sha: cheat.head, dbskill_state: dbskill.state, dbskill_head_sha: dbskill.head, dependency_preflight: dependencyPreflight}, null, 2) + '\n');
-    const verified = spawnSync('node', [vendorPreflightVerifier, episodeDir], {encoding: 'utf8'});
-    process.stdout.write(verified.stdout);
-    process.stderr.write(verified.stderr);
-    if (verified.status !== 0) process.exit(verified.status || 1);
+    if (frozenVendor && (frozenVendor.laohan_skills_head_sha !== laohanSkills.head || frozenVendor.cheat_head_sha !== cheat.head || frozenVendor.dependency_preflight?.fingerprint_sha256 !== dependencyPreflight.fingerprint_sha256)) {
+      console.error('BLOCKED：VENDOR_OR_DEPENDENCY_DRIFT。进行中的 episode 只能续用原 schema 5 冻结值，不能迁移或猜填。');
+      process.exit(1);
+    }
+    if (!frozenVendor) {
+      mkdirSync(preflightDir, {recursive: true});
+      const candidate = join(preflightDir, '.vendor-preflight-' + randomUUID() + '.json');
+      const record = {
+        schema_version: 5, status: 'READY', source_scope: 'FROZEN_ON_RESUME',
+        runtime_lock_sha256: shaPath(runtimeLock), checked_at: new Date().toISOString(),
+        laohan_skills_state: laohanSkills.state, laohan_skills_head_sha: laohanSkills.head,
+        cheat_state: cheat.state, cheat_head_sha: cheat.head, dependency_preflight: dependencyPreflight,
+      };
+      writeFileSync(candidate, JSON.stringify(record, null, 2) + '\n', {flag: 'wx', mode: 0o600});
+      try {
+        const verified = spawnSync(process.execPath, [vendorPreflightVerifier, episodeDir, '--candidate', candidate], {encoding: 'utf8'});
+        process.stdout.write(verified.stdout ?? '');
+        process.stderr.write(verified.stderr ?? '');
+        if (verified.status !== 0) throw new Error('候选预检未通过，保留原记录');
+        if (original) {
+          if (!lstatSync(preflightPath).isFile() || shaPath(preflightPath) !== originalHash) throw new Error('预检在核验期间已更改，保留现有记录');
+          renameSync(candidate, preflightPath);
+        } else {
+          // Publish only if another writer has not created the receipt in the meantime.
+          linkSync(candidate, preflightPath);
+        }
+      } catch (error) {
+        console.error('BLOCKED：' + error.message);
+        process.exitCode = 1;
+      } finally {
+        if (existsSync(candidate)) unlinkSync(candidate);
+      }
+      if (process.exitCode) process.exit(process.exitCode);
+    }
     console.log('VENDOR_PREFLIGHT=00-编排/vendor-preflight.json');
   }
   process.exit(result.status ?? 1);
 }
 const runtime = spawnSync('node', [runtimeChecker], {encoding: 'utf8'});
-if (runtime.status) {
+if (runtime.status !== 0) {
   console.error((runtime.stderr || runtime.stdout).trim());
   process.exit(runtime.status ?? 1);
 }

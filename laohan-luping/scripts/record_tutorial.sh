@@ -23,12 +23,12 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 OUTPUT_DIR="$SCRIPT_DIR/output"
 mkdir -p "$OUTPUT_DIR"
 
-TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-WORK_DIR="/tmp/lupingcli_${TIMESTAMP}"
-RAW_FILE="/tmp/screen_raw_${TIMESTAMP}.mp4"
+# Keep interrupted captures beside the output, in a directory unique to this run.
+WORK_DIR="$(mktemp -d "$OUTPUT_DIR/.recording.XXXXXXXX")"
+TIMESTAMP="$(date +%Y%m%d_%H%M%S)_${WORK_DIR##*.}"
+RAW_FILE="$WORK_DIR/source.mp4"
 MP4_FILE="$OUTPUT_DIR/${TUTORIAL}_screen_${TIMESTAMP}.mp4"
 SESSION="rec_${TIMESTAMP}"
-mkdir -p "$WORK_DIR"
 
 echo "============================================"
 echo "  真实屏录 v3.1: $TUTORIAL"
@@ -50,6 +50,35 @@ ffmpeg -y -f avfoundation -framerate 30 -capture_cursor 0 -i "$SCREEN_INDEX" \
   -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
   "$RAW_FILE" >/dev/null 2>&1 &
 FFMPEG_PID=$!
+# The foreground shell owns the recorder and can wait for its MP4 trailer.
+stop_recording() {
+  [ -n "${FFMPEG_PID:-}" ] || return 0
+  local recorder="$FFMPEG_PID" status=0
+  FFMPEG_PID=
+  if ! kill -TERM "$recorder" 2>/dev/null; then
+    wait "$recorder" 2>/dev/null || true
+    echo "录屏进程提前结束" >&2
+    return 1
+  fi
+  wait "$recorder" 2>/dev/null || status=$?
+  # FFmpeg returns 255 when it handles TERM; shells can also report 128+TERM.
+  case "$status" in 0|143|255) return 0 ;; *) return "$status" ;; esac
+}
+capture_exit() {
+  local status=$?
+  if [ -n "${SENDER_PID:-}" ]; then
+    kill "$SENDER_PID" 2>/dev/null || true
+    wait "$SENDER_PID" 2>/dev/null || true
+  fi
+  stop_recording || true
+  if [ "$status" -ne 0 ]; then
+    printf '录制流程未完成，保留本次录制目录：%s；原片路径：%s\n' "$WORK_DIR" "$RAW_FILE" >&2
+  fi
+  return "$status"
+}
+trap capture_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 sleep 3
 
 if ! kill -0 $FFMPEG_PID 2>/dev/null; then
@@ -60,7 +89,7 @@ echo "✅ 录屏已启动 (PID: $FFMPEG_PID)"
 
 # ============ 第2步：创建 tmux 会话，启动 claude ============
 echo "启动 Claude Code..."
-tmux new-session -d -s "$SESSION" -x 200 -y 50 "cd $WORK_DIR && claude"
+tmux new-session -d -s "$SESSION" -x 200 -y 50 -c "$WORK_DIR" claude
 sleep 5
 
 # ============ 辅助函数 ============
@@ -114,6 +143,7 @@ wait_for_claude() {
 
 # ============ 第3步：后台命令发送器 ============
 (
+  trap 'tmux kill-session -t "$SESSION" 2>/dev/null || true' EXIT
   echo ""
   echo "后台发送器启动，等待 Claude Code..."
   sleep 25
@@ -188,41 +218,10 @@ wait_for_claude() {
 
   else
     echo "未知教程: $TUTORIAL"
-    kill $FFMPEG_PID 2>/dev/null
     exit 1
   fi
 
-  # ============ 停止录屏 ============
-  echo ""
-  echo "录制完成，停止 ffmpeg..."
-  sleep 3
-  kill $FFMPEG_PID 2>/dev/null
-  sleep 2
 
-  # ============ 转 1080p ============
-  if [ -f "$RAW_FILE" ]; then
-    echo "转换 1080p..."
-    ffmpeg -y -i "$RAW_FILE" \
-      -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
-      -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black" \
-      -r 30 -movflags faststart \
-      "$MP4_FILE" >/dev/null 2>&1
-
-    if [ -f "$MP4_FILE" ]; then
-      size=$(du -h "$MP4_FILE" | cut -f1)
-      duration=$(ffprobe -v quiet -show_format "$MP4_FILE" 2>/dev/null | grep duration | head -1 | cut -d= -f2)
-      echo ""
-      echo "============================================"
-      echo "  ✅ 完成！"
-      echo "  文件: $MP4_FILE"
-      echo "  大小: $size"
-      echo "  时长: ${duration}s"
-      echo "============================================"
-    fi
-  fi
-
-  # 退出 tmux
-  tmux kill-session -t "$SESSION" 2>/dev/null || true
 ) &
 
 SENDER_PID=$!
@@ -239,7 +238,26 @@ tmux attach -t "$SESSION" || true
 # tmux 退出后
 echo ""
 echo "Claude Code 已退出"
-wait $SENDER_PID 2>/dev/null || true
-rm -f "$RAW_FILE"
+wait "$SENDER_PID"
+SENDER_PID=
+stop_recording
+if [ ! -s "$RAW_FILE" ]; then
+  echo "录屏没有可读取的原片" >&2
+  exit 1
+fi
+PARTIAL="$WORK_DIR/converted.mp4"
+ffmpeg -nostdin -v error -xerror -i "$RAW_FILE" \
+  -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p \
+  -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black" \
+  -r 30 -movflags faststart "$PARTIAL"
+# Require video frames and verify the entire selected stream can be decoded.
+FRAMES=$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 "$PARTIAL")
+if ! [[ "$FRAMES" =~ ^[1-9][0-9]*$ ]]; then
+  echo "转换结果没有可验证的视频帧" >&2
+  exit 1
+fi
+ffmpeg -nostdin -v error -xerror -i "$PARTIAL" -map 0:v:0 -f null -
+# Both paths share the output filesystem; a collision fails without replacing an older file.
+ln "$PARTIAL" "$MP4_FILE"
 rm -rf "$WORK_DIR"
 echo "最终文件: $MP4_FILE"
