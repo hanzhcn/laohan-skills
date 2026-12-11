@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
-import {mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,readFileSync,realpathSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {test} from 'node:test';
@@ -11,17 +11,18 @@ import {digest,json,packet} from './native-review.mjs';
 const cli=fileURLToPath(new URL('blind-calibration.mjs',import.meta.url));
 const ids=['ER','HP','QL','NA','AB','SR','SAT'];
 test('isolated receipt, forecast revisions and observation boundary', () => {
-  const root=realpathSync(mkdtempSync(join(tmpdir(),'blind-calibration-')));
+  const temp=realpathSync(mkdtempSync(join(tmpdir(),'blind-calibration-'))), root=join(temp,'project');
   try {
-    const home=join(root,'home'), ep=join(root,'episodes','synthetic'), form='tutorial-video';
+    const home=join(temp,'home'), ep=join(root,'episodes','synthetic'), form='tutorial-video';
     const write=(f,s)=>{mkdirSync(dirname(f),{recursive:true});writeFileSync(f,s);};
     const put=(f,obj)=>write(f,json(obj));
-    const run=(cmd,extra=[])=>spawnSync(process.execPath,[cli,cmd,ep,...extra],{encoding:'utf8',env:{...process.env,HOME:home}});
+    const archive=join(home,'Documents/laohanvideo归档/episodes');
+    const run=(cmd,extra=[],target=ep)=>spawnSync(process.execPath,[cli,cmd,target,...extra],{encoding:'utf8',env:{...process.env,HOME:home,LAOHAN_EPISODE_ARCHIVE_ROOT:archive}});
     const rubric={schema_version:1,version:'fixture',content_form:form,dimensions:ids.map(id=>({id,definition:id,weight:1,applicability:'all'})),formula:'mean*2'};
     put(join(root,'calibration/laohan/rubrics',form,'rubric.json'),rubric);
     put(join(ep,'00-选题.json'),{content_form:form,experiment:{observation_window:'T+1'}});
     put(join(ep,'00-编排/vendor-preflight.json'),{schema_version:6});
-    write(join(root,'scripts/check-calibration-phase.mjs'),"import {existsSync} from 'node:fs'; if(process.argv[3]==='prediction' && !existsSync(process.argv[2]+'/clear')) process.exit(1);");
+    write(join(root,'scripts/check-calibration-phase.mjs'),"import {existsSync} from 'node:fs'; if(process.argv[2].startsWith(process.env.LAOHAN_EPISODE_ARCHIVE_ROOT+'/') && (process.argv[3]!=='input' || process.argv[4]!=='--archive-readonly')) process.exit(1); if(process.argv[3]==='prediction' && !existsSync(process.argv[2]+'/clear')) process.exit(1);");
     const relative='03-盲评/prediction.json';
     function sample(script) {
       write(join(ep,'01-口播稿.md'),script);
@@ -66,6 +67,26 @@ test('isolated receipt, forecast revisions and observation boundary', () => {
     assert.notEqual(run('check-reveal').status,0,'cannot reveal early');
     put(join(ep,'00-编排/vendor-preflight.json'),{schema_version:5});
     assert.notEqual(run('check-score').status,0);
+    put(join(ep,'00-编排/vendor-preflight.json'),{schema_version:6});
+    mkdirSync(archive,{recursive:true});
+    const archived=join(archive,'synthetic'), args=['--archive-project',root];
+    const frozen=readFileSync(join(ep,relative));
+    renameSync(ep,archived);
+    for(const cmd of ['check-score','check-prediction']) {
+      const result=run(cmd,args,archived);
+      assert.equal(result.status,0,result.stderr);
+    }
+    assert.equal(run('check-prediction',[],archived).status,1);
+    for(const cmd of ['review','freeze','check-reveal']) {
+      assert.equal(run(cmd,args,archived).status,1);
+      assert.equal(run(cmd,[],archived).status,1);
+    }
+    assert.equal(run('check-prediction',['--archive-project',home],archived).status,1);
+    const link=join(archive,'other');symlinkSync(archived,link);
+    assert.equal(run('check-prediction',args,link).status,1);
+    const elsewhere=join(temp,'elsewhere');renameSync(archived,elsewhere);
+    assert.equal(run('check-prediction',args,elsewhere).status,1);
+    assert.deepEqual(readFileSync(join(elsewhere,relative)),frozen);
     assert.ok(second.hash!==first.hash);
-  } finally {rmSync(root,{recursive:true,force:true});}
+  } finally {rmSync(temp,{recursive:true,force:true});}
 });

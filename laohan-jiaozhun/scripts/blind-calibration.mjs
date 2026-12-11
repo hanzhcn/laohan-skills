@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import {existsSync,linkSync,lstatSync,mkdirSync,readFileSync,realpathSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
+import {homedir} from 'node:os';
 import {randomUUID} from 'node:crypto';
 import {basename,dirname,join,resolve} from 'node:path';
 import {digest,json,packet,readReceipt,requireThat as check,runReview} from './native-review.mjs';
@@ -20,17 +21,34 @@ function sealed(path,bytes) {
   writeFileSync(temp,bytes,{flag:'wx',mode:0o400});
   try { linkSync(temp,path); } finally { unlinkSync(temp); }
 }
-function phase(root,episode,stage) {
+function phase(root,episode,stage,flags=[]) {
   const p=join(root,'scripts/check-calibration-phase.mjs');
   read(root,'scripts/check-calibration-phase.mjs');
-  const result=spawnSync(process.execPath,[p,episode,stage],{encoding:'utf8'});
+  const result=spawnSync(process.execPath,[p,episode,stage,...flags],{encoding:'utf8'});
   check(result.status===0, '项目 '+stage+' 门未通过：'+(result.stderr||'未满足时点或检查条件').trim());
 }
-function context(ep) {
-  const episode=realpathSync(resolve(ep)), root=dirname(dirname(episode));
-  check(basename(dirname(episode))==='episodes' && episode===resolve(ep),'需要真实项目期目录');
+function context(ep, archiveProject) {
+  const episode = resolve(ep);
+  check(realpathSync(episode) === episode && lstatSync(episode).isDirectory(), '期目录须为真实目录');
+  const archive = resolve(process.env.LAOHAN_EPISODE_ARCHIVE_ROOT || join(homedir(),'Documents/laohanvideo归档/episodes'));
+  const parent = dirname(episode);
+  let root = dirname(parent);
+  if (archiveProject) {
+    root = resolve(archiveProject);
+    check(realpathSync(root) === root && lstatSync(root).isDirectory() &&
+      realpathSync(archive) === archive && parent === archive && archive !== root && !archive.startsWith(root + '/') &&
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(basename(episode)), '只读归档须位于配置的仓外归档根下并指定真实原项目');
+    // Prove project ownership before calling any code in the supplied checkout.
+    const hash = digest(read(episode,'01-口播稿.md'));
+    const ref = parse(episode,'03-盲评/reviews/'+hash+'.json');
+    const rec = readReceipt(ref.request_id);
+    check(rec.binding.project_sha256 === digest(root) && rec.binding.episode === basename(episode) &&
+      rec.binding.script_sha256 === hash && ref.response_sha256 === rec.response_sha256, '归档与原项目或独立回执不符');
+  } else {
+    check(basename(parent) === 'episodes' && episode !== archive && !episode.startsWith(archive+'/'), '归档须用只读命令及 --archive-project 指定原项目');
+  }
   check(parse(episode,'00-编排/vendor-preflight.json').schema_version===6,'历史期只读，继续须明确迁移');
-  phase(root,episode,'input');
+  phase(root,episode,'input',archiveProject ? ['--archive-readonly'] : []);
   const topic=parse(episode,'00-选题.json'), form=topic.content_form;
   check(['tutorial-video','opinion-video'].includes(form),'当前内容类型无效');
   const horizon=/^T\+([1-9]\d*)$/.exec(topic.experiment?.observation_window);
@@ -79,7 +97,14 @@ function verifyPrediction(c,current) {
 function run() {
   const [cmd,ep,...flags]=process.argv.slice(2);
   check(ep && ['review','freeze','check-score','check-prediction','check-reveal'].includes(cmd),'用法：blind-calibration.mjs review|freeze|check-score|check-prediction|check-reveal <episode>');
-  const c=context(ep);
+  let archiveProject;
+  if (flags.includes('--archive-project')) {
+    check(['check-score','check-prediction'].includes(cmd) && flags.length===2 && flags[0]==='--archive-project' && flags[1] && !flags[1].startsWith('--'), '仅 check-score/check-prediction 可使用 --archive-project <原项目>');
+    archiveProject = flags[1];
+  } else {
+    check(!flags.length || (cmd==='review' && flags.length===1 && flags[0]==='--authorize-external'),'未知或不适用的校准参数');
+  }
+  const c=context(ep,archiveProject);
   if(cmd==='review') {
     ensureUnrevealed(c);
     const refPath=join(c.episode,'03-盲评/reviews',c.hash+'.json');
