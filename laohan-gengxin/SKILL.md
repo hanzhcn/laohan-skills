@@ -85,7 +85,7 @@ Claude Code 原生安装尤其要核对 `~/.local/bin/claude`：它若是独立�
 - npm 更新后不用 `--force`
 - pip 用 `pip3 install --upgrade` 或 `uv pip install --upgrade`
 - 插件更新后需重启 Claude Code session
-- skills 用 `npx skills update -g -y` 全量更新（不支持单个更新）
+- 只更新用户选中的受管 Skill。先用本机管理器列出实际安装名，再将所选名称作为独立参数传给 `npx skills update 名称 -g`；本机版本若不能定点更新就报告该项待办。自研 Git 源及手工维护副本按各自维护入口处理。
 
 ### openclaw 更新后维护清单
 

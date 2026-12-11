@@ -155,7 +155,7 @@ Episode schema 4 在原schema 3全部内容之外，至少增加：
 - [ ] Step 6: 通过/重试
 - [ ] Step 7: 输出口播初稿（封面提示词不在本 skill 范围，由独立 skill laohan-fengmianqiuzhi 在后续流程产出）
 - [ ] 镜头友好模式（Motion跳过）: [可选，默认关闭] 显式启用时句式叠加四偏好并产出镜头结构 sidecar（见下方专节与 references/camera-friendly.md）
-- [ ] Post-A: [可选] NotebookLM 幻灯片
+- [ ] Post-A: [可选] 按授权选择本地或 NotebookLM 幻灯片
 
 ---
 
@@ -461,22 +461,9 @@ Episode模式从三处取材后直接写`大纲.md`：①当前选题（thesis�
 
 ---
 
-## Post-A：NotebookLM 幻灯片（可选，用户要求时执行）
+## Post-A：按用户要求生成幻灯片
 
-用户要求生成幻灯片时，基于 script.md 用 NotebookLM 生成 PNG 图片：
-
-1. `mkdir -p <script.md所在目录>/slides`
-2. `cp script.md <script.md所在目录>/slides/script.md`
-3. `nlm notebook create "<标题>PPT"`
-4. `nlm source add NOTEBOOK_ID --file <script.md所在目录>/slides/script.md`
-5. `echo "y" | nlm slides create NOTEBOOK_ID --language zh-CN --length default`
-6. 轮询等待 completed（30秒间隔，最多20轮）
-7. `nlm download slide-deck --notebook NOTEBOOK_ID -o <script.md所在目录>/slides/<标题>.pdf`
-8. `pdftoppm -png -r 200 <script.md所在目录>/slides/<标题>.pdf <script.md所在目录>/slides/slide`
-
-输出到 `<script.md所在目录>/slides/slide-*.png`
-
-依赖：nlm CLI v0.5.25 + poppler
+只要求把口播稿做成 PPT、PDF 或幻灯片图片时，在本机生成（如用 `ppt-master`）。用户点名 NotebookLM 或明确同意将本稿上传到该服务时，进入 `laohan-notebooklm`，依其文档绑定本次稿件、任务和下载产物。
 
 ## 输出路径
 
@@ -524,7 +511,7 @@ Episode 模式禁止读取或写入共享 `output/`。
 | ffmpeg | 音频提取（Pre-A） | `brew install ffmpeg` |
 | 硅基流动 API Key | 语音转文字（Pre-A，优先） | 注册 siliconflow.cn |
 | whisper.cpp | 本地语音转文字（Pre-A，备选） | `brew install whisper.cpp` |
-| nlm CLI + poppler | NotebookLM 幻灯片（Post-A） | `pip install notebooklm-mcp-cli && brew install poppler` |
+| 本地幻灯片工具 | Post-A 默认在本机生成；选用外部服务的条件和依赖见 Post-A | 按已选入口检查 |
 | huashu-chrome MCP + gemini.google.com 登录态 | 双引擎对照（Step 4.5，「老韩文案」入口，Pro 账号） | Chrome 扩展 + Pro 登录；不可用先按项目覆盖分流，强制项目禁止SKIPPED |
 
 Pre-A/B 按需依赖，不使用对应模式时无需安装。

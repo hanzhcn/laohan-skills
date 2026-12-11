@@ -63,7 +63,7 @@
     "frequency": "high",
     "recommend_update": true,
     "recommend_uninstall": false,
-    "notes": "高频发版（每周2-3次），新命令经常加。更新后顺便 npx skills update -g -y",
+    "notes": "高频发版（每周2-3次），新命令经常加",
     "deps": {
       "needs": [
         "Node.js"
@@ -762,12 +762,12 @@
     "check_source": "skills",
     "check_cmd": "npx skills ls -g 2>/dev/null | grep -c '│' || echo '0'",
     "latest_cmd": "echo 'skills 以 GitHub main 分支为准，不支持版本比对'",
-    "update_cmd": "npx skills update -g -y",
+    "update_cmd": null,
     "description_zh": "全局 skills 集合（agent-browser/agent-reach/baoyu-*/laohan-*/等）",
     "frequency": "high",
     "recommend_update": true,
     "recommend_uninstall": false,
-    "notes": "全量更新，不支持单个更新。来源是 GitHub repo main 分支",
+    "notes": "列出受管安装名，逐个传给 npx skills update 名称 -g；未选择名称时只列清单。自研仓和手工维护副本由其真源更新。",
     "deps": {
       "needs": [
         "Node.js",

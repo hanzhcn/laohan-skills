@@ -103,5 +103,5 @@ Episode JSON 最小合同：
 ## 边界
 
 - 下载视频、博主作品列表：用 `/laohan-xiazai`。
-- 评论、发布、账号运营：用 `/laohan-yunying` 或对应 OpenCLI adapter。
+- 评论采集用 `laohan-xiazai`；账号运营与已发表事实回读用 `laohan-yunying`。视频上传、预填、草稿和发表仅转 `laohan-fabu`，由项目适配器按本次授权处理。发送评论或回复须有本次授权。
 - 禁止 DrissionPage、`browser_cookie3` cookie 注入、独立 user-data-dir、额外 Chrome/Chromium、后台自动发布或回复。

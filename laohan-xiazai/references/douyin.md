@@ -363,89 +363,9 @@ opencli douyin hashtag suggest --cover <封面URI> -f json
 # 根据封面图片推荐关联话题
 ```
 
-## 发布自动化
+## 上传与发表的项目入口
 
-### 定时发布（publish）
-
-```bash
-opencli douyin publish <video.mp4> \
-  --title "标题（≤30字）" \
-  --caption "正文内容（≤1000字，支持 #话题）" \
-  --cover <封面图片路径> \
-  --schedule "2026-05-24T18:15:00" \
-  --visibility public \
-  --hotspot "AI" \
-  --sync_toutiao true \
-  -f json
-# 返回：status, aweme_id, url, publish_time
-```
-
-**关键限制：必须设置定时，且至少 2 小时后、最多 14 天后。不能即时发布。**
-
-参数说明：
-- `--title`：视频标题，≤30 字
-- `--caption`：正文/描述，≤1000 字，支持 `#话题` 标签
-- `--cover`：封面图片路径（不提供时使用视频截帧）
-- `--schedule`：定时发布时间（ISO8601 或 Unix 秒）
-- `--visibility`：`public`（默认）/ `friends` / `private`
-- `--collection`：合集 ID
-- `--activity`：活动 ID
-- `--poi_id` + `--poi_name`：地理位置
-- `--hotspot`：关联热点词
-- `--allow_download`：是否允许下载（默认 false）
-- `--sync_toutiao`：同步发布到头条（默认 false）
-- `--no_safety_check`：跳过内容安全检测（默认 false）
-
-### 保存为草稿（draft）
-
-```bash
-opencli douyin draft <video.mp4> \
-  --title "标题" \
-  --caption "正文" \
-  --cover <封面图片路径> \
-  -f json
-# 返回：status, draft_id
-```
-
-- 不需要 `--schedule`，保存到草稿箱后可手动发布或改用 `update` 定时发布
-- 适合：先上传视频，再在手机端选封面/加音乐后手动发布
-
-### 获取草稿列表
-
-```bash
-opencli douyin drafts -f json
-```
-
-### 更新已发布/草稿作品
-
-```bash
-opencli douyin update <aweme_id> \
-  --caption "新的正文内容" \
-  --reschedule "2026-05-25T18:15:00" \
-  -f json
-```
-
-- 可修改正文和重新设置定时
-- 适合：发布前改文案，或调整发布时间
-
-### 发布自动化 vs 手动发布的区别
-
-| 维度 | opencli publish | 手动发布（APP/创作者中心） |
-|------|----------------|------------------------|
-| **即时性** | ❌ 必须定时（≥2h） | ✅ 可立即发布 |
-| **封面** | 上传一张图片或视频截帧 | AI 生成多张封面 + 自定义上传 + 视频帧选择 |
-| **背景音乐** | ❌ 不支持 | ✅ 音乐库 + 原声 |
-| **视频剪辑** | ❌ 不支持 | ✅ 裁剪/滤镜/特效 |
-| **互动设置** | 仅 visibility | 评论管理/合拍/拼接权限 |
-| **产品标签** | ❌ | ✅ 电商带货 |
-| **合集管理** | 通过 `--collection` | 可创建+管理 |
-| **同步头条** | `--sync_toutiao` | 手动勾选 |
-| **定时精度** | ISO8601 精确到秒 | 分钟级 |
-
-**实操建议**：
-- **推荐流程**：`draft` 上传视频 → 手机端选封面/加音乐 → 手动发布（兼顾自动化和质量）
-- **纯自动化流程**：`publish` 定时发布（适合封面对画质要求不高、不需要 BGM 的教程类视频）
-- **黄金时段**：定时 18:15，需在当天 16:15 前执行 publish 命令
+上传、预填、保存草稿、发表或修改排期交给 `laohan-fabu`。由该入口绑定项目本期素材、平台和本轮授权，并回读对应状态。下载和数据查询仅处理只读事项。
 
 ## 合集与活动
 
@@ -458,7 +378,7 @@ opencli douyin collections -f json
 opencli douyin activities -f json
 ```
 
-## opencli 抖音命令速查（1.8.6 共 16 个顶级命令，hashtag 含 hot/search/suggest 3 个子命令）
+## OpenCLI 抖音只读查询速查
 
 | 命令 | 用途 | 需登录 | 场景 |
 |------|------|--------|------|
@@ -472,11 +392,6 @@ opencli douyin activities -f json
 | `hashtag hot` | 话题热点词 | Browser Bridge | 选题调研 |
 | `hashtag search` | 话题搜索 | Browser Bridge | 选题调研 |
 | `hashtag suggest` | AI推荐话题 | Browser Bridge | 选题辅助 |
-| `publish` | 定时发布视频 | Browser Bridge | 发布自动化 |
-| `draft` | 上传保存为草稿 | Browser Bridge | 发布流程 |
-| `drafts` | 获取草稿列表 | Browser Bridge | 发布管理 |
-| `update` | 更新作品信息 | Browser Bridge | 发布后管理 |
-| `delete` | 删除作品 | Browser Bridge | 发布后管理 |
 | `collections` | 合集列表 | Browser Bridge | 内容组织 |
 | `activities` | 官方活动列表 | Browser Bridge | 运营 |
 | `location` | 地理位置POI搜索 | Browser Bridge | 地理标签 |

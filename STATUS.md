@@ -78,6 +78,8 @@ owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Docu
 
 ## 近期流水
 
+**2026-12-12·真人口播第五步改用老韩审读。** 新期预检冻结老韩 Skills、Cheat 及既有生产依赖。口播审读绑定当前稿四项原句与处置，事实核验和独立盲评分别留证；旧期保留原记录。同批修正录屏失败时的原片保留、幻灯片外发、平台写入分流和具名更新。录屏以合成视频验证，跨仓启用和宿主回读由本机总批次登记。
+
 **2026-12-08·本机转写与公开创作工具修正。** 本机离线转写按真实安装入口验证，保留已授权下载后本地转写的分流。违规扫描保留原文位置和待评估语境，评分拒绝无效播放并可留逐维依据，秋芝合同测试覆盖三尺寸、参考图和重试上限。固定候选、独立结果复核和合成样本报告见本机治理任务 SKILLS-SWEEP-20261208。
 
 **2026-12-08·SKILLS-SWEEP-20261208-PUB-ASR-IMPLEMENT laohan-xiazai 本机离线转写入口已交付候选。** 隔离树唯一 GLM 写者依 SKILLS-SWEEP-20261208 计划与独审（PASS_WITH_FINDINGS，采纳 1–3、5）做 SURGICAL_FIX，起点 `00ac77db`。只改 `laohan-xiazai/SKILL.md`（description 触发词、前置检查豁免、快速路由场景 0、按需读取一行）与 `references/media-tools.md`（新增「本机离线转写」六步，转文字表第 1 档限定为已同意外发，whisper-cli 行改为真实形态）。现装 ffmpeg 9.0.2 与 whisper-cli 在含空格路径实跑：en、auto 两正例 rc=0 且正文含 lantern；无声、无音轨、缺输入、显式模型缺失、非法语言、泛匹配取到测试模型六个反例均被拦下或如实报缺。未升版本号（CHANGELOG 不在写权），未改安装副本、外部 ASR、对标 MLX 与精确时间戳路由，未 push；集成、非 GLM 家族结果审与新会话首次触发归原负责人。证据见治理仓 `skills-sweep-20261208.bi457m1o/public-local-transcript-implement/`。同日定点收敛收窄三处副作用：只说「不上传」不再触发本入口，媒体已在本机才直接转写，全程离线却只有链接不下载，授权下载只禁外转则先按场景 A 下载再本地转写；缺输入与无音轨分开报；模型按需选、发现不依赖 Homebrew，whisper Python 离线备选实跑 rc=0；声音核验只在出词可疑时跑。证据见 `public-local-transcript-refine/DONE.md`。
