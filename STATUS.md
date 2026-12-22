@@ -2,6 +2,10 @@
 
 ## 当前任务
 
+### GENGXIN-PLUGIN-LIST-20261222 — 已完成
+
+owner/writer=claude/glm-5.4 窗口 `eab9c006-…`；main。授权来源 Jeffrey 2026-12-22「能升级的都升级…就都处理了吧」及「不要让我拍板，把所有问题都处理干净了」；低风险定点改动，主会话自审。本批只改 `laohan-gengxin/references/tools.json` 的插件条目：删除已卸载的 ECC、planning-with-files 与 `web-access@web-access` 三条失效项；claude-hud、glm-plan-usage 改为可执行的最新版查询（读市场远端清单）并把 `update_cmd` 收窄到各自市场；新增 claude-mem、codex、rust-analyzer-lsp 三条并补全备注（claude-mem 条目写明本机 schema 闸门与不可逆迁移事实）。不新增文件、不改脚本。验证：`check.sh` 内嵌脚本对插件 5 条实跑，claude-hud/glm-plan-usage/codex/rust-analyzer-lsp 判 latest、claude-mem 判 outdated，另加一条未安装反例判 not-found。
+
 ### TBDUB-CACHE-CAPACITY-20261107 — 声音入口说明同步中
 
 owner/writer=当前Codex root；main，起点876ed0c40600d6d4e1fdea9580e19ac48d9cee07。本批仅laohan-yinse第7步及旧CLI例补齐当前kb78769正数容量预算和`--`分隔，不生成/训练/删除资产，不改接受或费用边界。真实launcher/synth的21项CPU正负例与模型/参考完整SHA已核。最终GLM完整材料覆盖本文件，1439.674s有效REVISE唯一HIGH在独立video缓存root；本技能文档无finding，已按不变CLI/声音源码独立裁决DOC_SCOPE_CLOSED，不以产品待修项阻塞Motion技能源集成。文档候选2cb0b1acf049a2573dbb97730886aa05e8fc67be；公共runtime仍PRODUCTION PENDING、由产品同任务继续，未冒声音新WAV/生产已验。视频官方锁检查614项changed0，无本文件锁条目，不抢Motion唯一锁writer。证据统一在laohanagent `docs/handoff/TBDUB_CAPACITY_IMPLEMENTATION_20261107/`及本仓DOC_SCOPE_RECEIPT；本段仅文档source闭环。

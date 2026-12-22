@@ -646,84 +646,18 @@
     }
   },
   {
-    "id": 29,
-    "category": "插件",
-    "name": "everything-claude-code (ECC)",
-    "check_source": "plugins",
-    "check_cmd": "cat ~/.claude/plugins/installed_plugins.json | python3 -c \"import json,sys; d=json.load(sys.stdin); [print(e['version']) for e in d['plugins'].get('ecc@everything-claude-code', [])]\"",
-    "latest_cmd": "echo '需 claude plugins marketplace update 后比对'",
-    "update_cmd": "claude plugins marketplace update && claude plugins update ecc@everything-claude-code",
-    "description_zh": "ECC 插件，48 agents + 182 skills + 26 hooks（2026-11-24 起维护者本机已卸载，未安装时检查结果为空）",
-    "frequency": "high",
-    "recommend_update": true,
-    "recommend_uninstall": false,
-    "notes": "2026-11-24 起维护者本机已卸载 ECC，本条仅供仍在使用的环境；更新后需 flat copy rules + 检查 settings.json hooks 残留",
-    "deps": {
-      "needs": [
-        "Claude Code"
-      ],
-      "needed_by": [
-        "48 agents + 182 skills + 26 hooks"
-      ]
-    }
-  },
-  {
-    "id": 30,
-    "category": "插件",
-    "name": "planning-with-files (PWF)",
-    "check_source": "plugins",
-    "check_cmd": "cat ~/.claude/plugins/installed_plugins.json | python3 -c \"import json,sys; d=json.load(sys.stdin); [print(e['version']) for e in d['plugins']['planning-with-files@planning-with-files']]\"",
-    "latest_cmd": "echo '需 claude plugins marketplace update 后比对'",
-    "update_cmd": "claude plugins marketplace update && claude plugins update planning-with-files@planning-with-files",
-    "description_zh": "PWF 三文件任务管理，sanwenjian 依赖",
-    "frequency": "high",
-    "recommend_update": true,
-    "recommend_uninstall": false,
-    "notes": "PWF 三文件（task_plan/findings/progress），sanwenjian 依赖，hooks 自动注入",
-    "deps": {
-      "needs": [
-        "Claude Code"
-      ],
-      "needed_by": [
-        "sanwenjian三文件任务管理"
-      ]
-    }
-  },
-  {
-    "id": 31,
-    "category": "插件",
-    "name": "web-access",
-    "check_source": "plugins",
-    "check_cmd": "cat ~/.claude/plugins/installed_plugins.json | python3 -c \"import json,sys; d=json.load(sys.stdin); [print(e['version']) for e in d['plugins']['web-access@web-access']]\"",
-    "latest_cmd": "echo '需 claude plugins marketplace update 后比对'",
-    "update_cmd": "claude plugins marketplace update && claude plugins update web-access@web-access",
-    "description_zh": "Web 访问插件",
-    "frequency": "mid",
-    "recommend_update": false,
-    "recommend_uninstall": false,
-    "notes": "网页访问插件，WebSearch/WebFetch MCP 来源",
-    "deps": {
-      "needs": [
-        "Claude Code"
-      ],
-      "needed_by": [
-        "WebSearch/WebFetch MCP"
-      ]
-    }
-  },
-  {
     "id": 32,
     "category": "插件",
     "name": "claude-hud",
     "check_source": "plugins",
-    "check_cmd": "cat ~/.claude/plugins/installed_plugins.json | python3 -c \"import json,sys; d=json.load(sys.stdin); [print(e['version']) for e in d['plugins']['claude-hud@claude-hud']]\"",
-    "latest_cmd": "echo '需 claude plugins marketplace update 后比对'",
-    "update_cmd": "claude plugins marketplace update && claude plugins update claude-hud@claude-hud",
+    "check_cmd": "python3 -c \"import json,os; d=json.load(open(os.path.expanduser('~/.claude/plugins/installed_plugins.json'))); e=d['plugins'].get('claude-hud@claude-hud', []); print(e[0]['version'] if e else 'not-found')\"",
+    "latest_cmd": "gh api -H 'Accept: application/vnd.github.raw' repos/jarrodwatts/claude-hud/contents/.claude-plugin/plugin.json | python3 -c \"import json,sys; print(json.load(sys.stdin).get('version', ''))\"",
+    "update_cmd": "claude plugin marketplace update claude-hud && claude plugin update claude-hud@claude-hud",
     "description_zh": "状态栏显示插件，终端底部显示 token 用量和任务进度",
-    "frequency": "mid",
-    "recommend_update": false,
+    "frequency": "high",
+    "recommend_update": true,
     "recommend_uninstall": false,
-    "notes": "轻量插件，不常更新",
+    "notes": "2026-12-22 由 0.11.2 升 0.23.0。0.15.0 起官方运行时是 Node >=22.18、入口为仓库根 hud.mjs；本机经 ~/.local/bin/hud-wrapper.py 运行（现用 Node 22，回退 brew Node、Bun），升级后用 settings.json 的 statusLine 命令实跑核对输出与各配置目录标签。上游更新频繁，0.15.0 含安全修复",
     "deps": {
       "needs": [
         "Claude Code"
@@ -738,9 +672,9 @@
     "category": "插件",
     "name": "glm-plan-usage",
     "check_source": "plugins",
-    "check_cmd": "cat ~/.claude/plugins/installed_plugins.json | python3 -c \"import json,sys; d=json.load(sys.stdin); [print(e['version']) for e in d['plugins']['glm-plan-usage@zai-coding-plugins']]\"",
-    "latest_cmd": "echo '需 claude plugins marketplace update 后比对'",
-    "update_cmd": "claude plugins marketplace update && claude plugins update glm-plan-usage@zai-coding-plugins",
+    "check_cmd": "python3 -c \"import json,os; d=json.load(open(os.path.expanduser('~/.claude/plugins/installed_plugins.json'))); e=d['plugins'].get('glm-plan-usage@zai-coding-plugins', []); print(e[0]['version'] if e else 'not-found')\"",
+    "latest_cmd": "gh api -H 'Accept: application/vnd.github.raw' repos/zai-org/zai-coding-plugins/contents/plugins/glm-plan-usage/.claude-plugin/plugin.json | python3 -c \"import json,sys; print(json.load(sys.stdin).get('version', ''))\"",
+    "update_cmd": "claude plugin marketplace update zai-coding-plugins && claude plugin update glm-plan-usage@zai-coding-plugins",
     "description_zh": "GLM Coding Plan 用量查询",
     "frequency": "low",
     "recommend_update": false,
@@ -752,6 +686,78 @@
       ],
       "needed_by": [
         "GLM用量查询"
+      ]
+    }
+  },
+  {
+    "id": 101,
+    "category": "插件",
+    "name": "claude-mem",
+    "check_source": "plugins",
+    "check_cmd": "python3 -c \"import json,os; d=json.load(open(os.path.expanduser('~/.claude/plugins/installed_plugins.json'))); e=d['plugins'].get('claude-mem@thedotmack', []); print(e[0]['version'] if e else 'not-found')\"",
+    "latest_cmd": "gh api -H 'Accept: application/vnd.github.raw' repos/thedotmack/claude-mem/contents/.claude-plugin/marketplace.json | python3 -c \"import json,sys; d=json.load(sys.stdin); ps=d.get('plugins', d) if isinstance(d, dict) else d; print(next((str(p.get('version') or '') for p in ps if isinstance(p, dict) and p.get('name') == 'claude-mem'), ''))\"",
+    "update_cmd": "claude plugin marketplace update thedotmack && claude plugin update claude-mem@thedotmack",
+    "description_zh": "持久记忆插件（SQLite + ChromaDB）：跨会话记忆、搜索与 My Work；30 技能 + 9 钩子 + 1 MCP",
+    "frequency": "high",
+    "recommend_update": true,
+    "recommend_uninstall": false,
+    "notes": "升级前必过本机闸门：python3 -I ~/.agents/docs/handoff/CLAUDE-MEM-RECOVERY-20261130/scripts/schema_ceiling.py <新版目录>，上限须等于当前库 user_version（17.1.1 为 75；17.2.0 起为 77/80/81，都会不可逆迁移），否则不得让新会话启动。升后核 hook 链路与 auto-patch.sh，详见 cc-environment.md",
+    "deps": {
+      "needs": [
+        "Claude Code",
+        "Bun",
+        "SQLite",
+        "ChromaDB"
+      ],
+      "needed_by": [
+        "跨会话记忆",
+        "My Work"
+      ]
+    }
+  },
+  {
+    "id": 102,
+    "category": "插件",
+    "name": "codex",
+    "check_source": "plugins",
+    "check_cmd": "python3 -c \"import json,os; d=json.load(open(os.path.expanduser('~/.claude/plugins/installed_plugins.json'))); e=d['plugins'].get('codex@openai-codex', []); print(e[0]['version'] if e else 'not-found')\"",
+    "latest_cmd": "gh api -H 'Accept: application/vnd.github.raw' repos/openai/codex-plugin-cc/contents/.claude-plugin/marketplace.json | python3 -c \"import json,sys; d=json.load(sys.stdin); ps=d.get('plugins', d) if isinstance(d, dict) else d; print(next((str(p.get('version') or '') for p in ps if isinstance(p, dict) and p.get('name') == 'codex'), ''))\"",
+    "update_cmd": "claude plugin marketplace update openai-codex && claude plugin update codex@openai-codex",
+    "description_zh": "OpenAI 官方 Claude Code 插件：在 CC 内调用 Codex 审查或派发（11 技能 + 1 子代理 + 3 钩子），底层用本机 codex CLI",
+    "frequency": "mid",
+    "recommend_update": true,
+    "recommend_uninstall": false,
+    "notes": "与 codex CLI 是两回事：CLI 是引擎，插件是 CC 侧入口；治理派发脚本直接调 CLI，不依赖此插件",
+    "deps": {
+      "needs": [
+        "Claude Code",
+        "codex CLI"
+      ],
+      "needed_by": [
+        "/codex:review、/codex:rescue 等会话内入口"
+      ]
+    }
+  },
+  {
+    "id": 103,
+    "category": "插件",
+    "name": "rust-analyzer-lsp",
+    "check_source": "plugins",
+    "check_cmd": "python3 -c \"import json,os; d=json.load(open(os.path.expanduser('~/.claude/plugins/installed_plugins.json'))); e=d['plugins'].get('rust-analyzer-lsp@claude-plugins-official', []); print(e[0]['version'] if e else 'not-found')\"",
+    "latest_cmd": "gh api -H 'Accept: application/vnd.github.raw' repos/anthropics/claude-plugins-official/contents/.claude-plugin/marketplace.json | python3 -c \"import json,sys; d=json.load(sys.stdin); ps=d.get('plugins', d) if isinstance(d, dict) else d; print(next((str(p.get('version') or '') for p in ps if isinstance(p, dict) and p.get('name') == 'rust-analyzer-lsp'), ''))\"",
+    "update_cmd": "claude plugin marketplace update claude-plugins-official && claude plugin update rust-analyzer-lsp@claude-plugins-official",
+    "description_zh": "Rust 语言服务器接入：CC 处理 .rs 文件时启动 rust-analyzer，提供跳转定义、查引用、符号大纲；无技能、钩子或 MCP",
+    "frequency": "low",
+    "recommend_update": true,
+    "recommend_uninstall": false,
+    "notes": "本机 rust-analyzer 2025-10-16 安装后未再访问，工作区无 Rust 项目；仅写 Rust 时有用",
+    "deps": {
+      "needs": [
+        "Claude Code",
+        "rust-analyzer"
+      ],
+      "needed_by": [
+        "Rust 代码导航"
       ]
     }
   },
