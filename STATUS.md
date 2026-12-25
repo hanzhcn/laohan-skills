@@ -82,6 +82,8 @@ owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Docu
 
 ## 近期流水
 
+**2026-12-26·清理三条已吸收、被取代或未获发布的旧候选分支。** 本地仅存的 `task/skills-sweep-creative-followup-20261208`（`94b34b3`）、`task/skills-sweep-public-text-replacement-20261208`（`837332d`）、`task/skills-sweep-public-text-source-only-20261208`（`53e432e`）均无远端、无 worktree。先存 `_workspace/backups/laohan-skills-unabsorbed-candidates-20261226.bundle`（`git bundle verify` okay/complete，还原 tip 逐条一致），再删本地分支。处置依据：① creative-followup 的分镜说明、分镜模板与评分脚本同当前 main 逐字节一致（已由 `643a21d` 吸收）；多平台正文 v1.4 是旧稿，已被现行 17f7679 内容取代；评分说明的剩余差异是重新引用已退役的 cheat-on-content，而 main 已改为 laohan-jiaozhun；违规扫描与测试的改动未进 main，其后同一线定稿的 837332d 被正式结果审标为弃用线。② public-text-replacement 未发布：结果审（`public-text-ready-result-review/final.md`）只通过单文件 17f7679，并明确 837332d 线弃用，其多平台旧稿与扫描器改动均不集成。③ public-text-source-only 的多平台正文已由 17f7679 发布、与 main 逐字节一致；唯一余项是 `laohan-weigui/SKILL.md` 两行说明，老视频运行锁把该文件当真实入口与版本源，改动会触发 WORKFLOW_RUNTIME_DRIFT，按 `PUBLIC-TEXT-RELEASE-SCOPE` 明确不纳入发布。三条均无待发布的已批准代码，本次不改技能正文、不改运行锁、不恢复分支；恢复只能从 bundle 取回作历史参照，不得直接合并。
+
 **2026-12-12·自研独立盲评与稿件审读。** 新期预检仅冻结老韩 Skills 和项目运行依赖。④由 laohan-jiaozhun 隔离评分并在⑤之后冻结预测，⑫至⑭另存实际观察。旧期只读。合成稿已验证原生零工具独立会话；录屏原片保护、幻灯片外发边界及定点更新已自验。本机启用由总批次登记。
 
 **2026-12-08·本机转写与公开创作工具修正。** 本机离线转写按真实安装入口验证，保留已授权下载后本地转写的分流。违规扫描保留原文位置和待评估语境，评分拒绝无效播放并可留逐维依据，秋芝合同测试覆盖三尺寸、参考图和重试上限。固定候选、独立结果复核和合成样本报告见本机治理任务 SKILLS-SWEEP-20261208。
