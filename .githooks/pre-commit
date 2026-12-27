@@ -1,0 +1,4 @@
+#!/bin/bash
+set -eu
+GUARD="${HOME}/.agents/scripts/pre-commit-guard.py"
+if [ -f "$GUARD" ]; then exec python3 -I "$GUARD" commit; fi
