@@ -1,4 +1,8 @@
 #!/bin/bash
 set -eu
 GUARD="${HOME}/.agents/scripts/pre-commit-guard.py"
-if [ -f "$GUARD" ]; then exec python3 -I "$GUARD" commit; fi
+if [ ! -f "$GUARD" ]; then
+  echo "⛔ 缺少安全守卫脚本: $GUARD（请检查 ~/.agents 软链）" >&2
+  exit 1
+fi
+exec python3 -I "$GUARD" commit
