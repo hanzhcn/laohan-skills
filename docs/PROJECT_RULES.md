@@ -1,12 +1,12 @@
 # laohan-skills 项目合同
 
-开工先完整读取 `~/.agents/AGENTS.md`，按任务读取 `~/.agents/DEV_RULES.md` 的适用章节及对应 Skill。
+开工遵守 `~/.agents/AGENTS.md` 全局红线，按任务读取对应 Skill 与本项目约定。
 
 本合同规定本仓的业务规则与维护要求。工程接续按 D-198 以 `STATUS.md` 为唯一状态真源，由本项目正式 writer 登记当前任务，证据按需进入 `docs/handoff/`。episode 业务状态由对应视频项目合同管理。已有在途任务沿用已绑定的审批、复核和验收，显式迁移后切换。
 
-复审继承：~/.agents/DEV_RULES.md §4
+高风险变更按需使用 `laohan-review` 做单轮实质审查；日常改动由主会话自主实现并真实验证。
 
-本仓 canonical 为 main，integration=direct，见 `.governance/project.json`。负责人按适用验证和复核集成任务候选，精确暂存、提交并同步已授权的 GitHub 远端。Skill 安装、打包和发布依现有单独授权。入口文档使用共享 `project-state.py --check` 验证，真实 Skill 修改按其合同选择检查。
+本仓 canonical 为 main，integration=direct，见 `.governance/project.json`。负责人按适用验证和复核集成任务候选，精确暂存、提交并同步已授权的 GitHub 远端。Skill 安装、打包和发布依现有单独授权。真实 Skill 修改按其合同选择检查。
 
 # laohan-skills project rules
 

@@ -1,6 +1,6 @@
 # 制作窗口 DISPATCH 任务包模板（2026-11-12 建，EP08/09 判例固化）
 
-> 用法：复制本模板到 `docs/handoff/EPXX_<slug>_<日期>/DISPATCH.md`，填 `{{占位符}}`；**不带占位符的节是判例资产，照抄不重踩、不得删除**。派发按 laohan-paifa（§10 合同+满配 settings+监督先行）。
+> 用法：复制本模板到 `docs/handoff/EPXX_<slug>_<日期>/DISPATCH.md`，填 `{{占位符}}`；**不带占位符的节是判例资产，照抄不重踩、不得删除**。派发使用满配 settings、明确验收边界与监督。
 > 模板本体即判例真源：新判例产生时回写本模板对应节并 commit（laohan-skills 仓），下期自动继承，不再依赖"上期 README 当必读"人工传递链。
 
 ---
