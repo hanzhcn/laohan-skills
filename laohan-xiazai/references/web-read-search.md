@@ -23,9 +23,9 @@ Scrapling 层（get 与 stealthy_fetch）和 Jina Reader 保留给未停用它�
 | 小红书 | opencli xiaohongshu | agent-reach | Scrapling stealthy | — |
 | 微博 | opencli weibo | agent-reach | Jina Reader | — |
 | B站 | opencli bilibili | agent-reach | Jina Reader | — |
-| 抖音 | `opencli douyin search`（视频流搜索，仅 likes 真实） | `dy-cli`（statistics 字段全，pip 装+扫码，见 `references/douyin.md`） | 同命令 trace/autofix + `opencli browser` 绑定当前登录页只读取证 | douyin-session（评论） |
-| TikTok | opencli tiktok（需 Browser Bridge） | agent-reach | Scrapling stealthy | — |
-| 任意平台 | agent-reach（13平台搜索/阅读，含 GitHub/RSS/V2EX/Twitter/Reddit/小宇宙/Exa 等 opencli 不覆盖的） | web-content-fetcher | Jina Reader | Scrapling stealthy |
+| 抖音 | `opencli douyin search`（搜索）/ `detail`（单条）/ `comments`（全量评论） | `dy-cli`（statistics 字段全，pip 装+扫码，见 `references/douyin.md`） | 同命令 trace/autofix + `opencli browser` 绑定当前登录页只读取证 | `douyin-session`（评论兜底） |
+| TikTok | opencli tiktok（需 Browser Bridge） | agent-reach | Playwright / huashu-chrome | — |
+| 任意平台 | agent-reach（13平台搜索/阅读，含 GitHub/RSS/V2EX/Twitter/Reddit/小宇宙/Exa 等） | `anysearch extract` / `web_reader` | Jina Reader | `huashu-chrome` |
 
 **agent-reach 触发场景**：用户说"读一下这个链接""这个公众号文章"，或给出非视频的社交平台链接。纯技术查证类搜索不进本 skill（让位 laohan-sousuo）。
 
@@ -35,7 +35,7 @@ Scrapling 层（get 与 stealthy_fetch）和 Jina Reader 保留给未停用它�
 
 | 工具 | 场景 | 说明 |
 |------|------|------|
-| anysearch | 实时搜索+垂直领域+批量并行+URL全文提取 | 16 个垂直领域（股票/CVE/DOI/法律/学术等；Stock/CVE/DOI 是触发标识符非 domain），`~/.agents/skills/anysearch/`，`/anysearch` |
+| anysearch | 实时搜索+垂直领域+批量并行+URL全文提取 | 16 个垂直领域（先 `anysearch get_sub_domains`，再 `--tag <sub_domain>`），CLI 见 `~/.agents/skills/anysearch/` |
 <!-- 2026-11-05 体检修正：smart-search/web-search/multi-search-engine/baidu-search 四个 skill 已不存在（openclaw 导入后已清理），删除失效行，搜索统一走下方优先级链 -->
 
 **搜索优先级**：通用搜索/事实查询/垂直领域 → **anysearch**（最轻最快）→ opencli（平台结构化数据）→ agent-reach（opencli 未覆盖的平台兜底）。

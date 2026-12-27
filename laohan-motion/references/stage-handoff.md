@@ -19,7 +19,7 @@
 
 ## 实际派发与接收
 
-1. 按DEV_RULES§10先落实监督，再用Paseo的`list_profiles`/必要的provider查询核真实入口；不使用guiji。将选定provider/model与合法最高思考档、权限在`create_agent.settings`显式传入，开启完成通知；不运行中改档。主会话自动创建，无需Jeffrey复制提示词。其它宿主只能用已验证的不继承对话的等价新会话入口，并如实记渠道。
+1. 先落实监督与明确边界，再用Paseo的`list_profiles`/必要的provider查询核真实入口；不使用guiji。将选定provider/model与合法最高思考档、权限在`create_agent.settings`显式传入，开启完成通知；不运行中改档。主会话自动创建，无需Jeffrey复制提示词。其它宿主只能用已验证的不继承对话的等价新会话入口，并如实记渠道。
 2. 在既有研究/工程qa中保存本阶段任务包，含下列最小交接内容，直接作为`initialPrompt`或明确读取入口。新agent没有主会话聊天历史；不使用全历史fork。子任务文件归属单一，正式STATUS仅root写，并行改代码按全局独立worktree，不能共享index。
 3. 留实际`agentId`、provider/model、settings、发出任务包路径/SHA和创建回执；接收者先读真源，回传任务/阶段、自己的会话身份、输入路径/SHA、已读适用规则、授权终点、缺项及历史结论暴露范围。root核创建身份与回执对应后续接，不能只凭“已收到”或自填sessionId认定成功。
 4. 缺失/错SHA/错任务/超出授权的输入停对应依赖，回发给原阶段修正；不让接收者猜版本或偷偷改稿。工具不可用、未知会话身份或仍继承旧对话时标`FRESH_STAGE_UNVERIFIED`，不把文档分段当已隔离。完成回执与超限处置、进程终态、临时监督回收均按§10。

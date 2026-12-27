@@ -26,7 +26,7 @@
 
 ## 3. 候选基线与必读资料（按序读）
 
-1. `/Users/hanzhmacbookair/Documents/laohan-laowai/AGENTS.md` + `STATUS.md` 当前任务区
+1. `$PROJECT_ROOT/AGENTS.md` + `STATUS.md` 当前任务区
 2. `docs/handoff/RETRO_DATA_20261110/retro/retro-fusion.md` **EP{{NN}} 节全文**（选题/标题公式/赢面落点/时长/风险前置/下期预告原话）
 3. {{本期素材输入：评论 JSON/数据文件路径与使用边界（引内容不引昵称）}}
 4. 项目 `docs/ops/cover-spec.md`（三尺寸封面、字数硬拦、大字=发布标题拆行统一策略）
@@ -81,7 +81,7 @@ git 基线：main @ `{{SHA}}`（派发时 HEAD）。
 
 ## 8. 控制面
 
-- cwd：`/Users/hanzhmacbookair/Documents/laohan-laowai`
+- cwd：`$PROJECT_ROOT`（默认 `~/Documents/laohan-laowai`）
 - 模型：claude/glm-5.4，modeId=bypassPermissions，thinkingOptionId=max（一次定死不改；主力模型以 duomoxing.md 为准）
 - 费用：仅既有 key（智谱/GPU 生产）；外发：飞书交付通道既有授权；新付费点停问 Jeffrey
 - 回执格式：四态首行 + 关键产物路径 + 留证清单 + 未完成/未知项

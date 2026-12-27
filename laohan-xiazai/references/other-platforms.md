@@ -1,8 +1,8 @@
 # opencli 全平台能力总览（Xiaohongshu / B站 / 知乎 / 微博 / 贴吧 / 头条 / 微信 / 视频号等）
 
-> 2026-07-08 实测 `opencli list`（175 个适配器，版本 1.8.6）。本文件只收录与内容/社交/资讯相关的平台，剔除 12306/booking/binance 等非内容站。
-> ⚠️ opencli 不止"下载/搜索"，大量平台带 `[write]` 能力（发评论/关注/点赞/发布/回复）。MediaCrawler 只抓不写，opencli 在评论能力上是它超集（详见文末对照）。
-> 升级方法（nvm node 22 绝对路径，不用 brew node）：`$NVM_BIN/npm install -g @jackwener/opencli@latest`。本地已是 1.8.6 = npm 最新时无需升级。
+> 2026-12 实测 `opencli 2.2.0`（1,300+ 命令）。本文件只收录与内容/社交/资讯相关的常用平台；完整命令随时以 `opencli <platform> --help` 为准。
+> ⚠️ opencli 不止"下载/搜索"，大量平台带 `[write]` 能力（发评论/关注/点赞/发布/回复），调用写命令前须确认本次授权。MediaCrawler 只抓不写，opencli 在评论与数据能力上是超集。
+> 升级方法（nvm node 22 绝对路径，避免跨版本 prefix 错位）：`"$NVM_BIN/npm" install -g @jackwener/opencli@latest`。
 
 ## Cookie/登录态要求
 

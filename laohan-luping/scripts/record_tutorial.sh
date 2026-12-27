@@ -193,7 +193,7 @@ wait_for_claude() {
   elif [ "$TUTORIAL" = "tutorial_05" ]; then
     echo "开始教程⑤..."
 
-    send_cmd "cat ~/.claude/skills/laohan-skillcreator/SKILL.md | head -20"
+    send_cmd "cat ~/.agents/skills/laohan-duopingtai/SKILL.md | head -20"
     sleep 15
 
     send_cmd "帮我创建一个Skill，功能是把口播稿改成抖音、小红书、公众号三个平台的版本"

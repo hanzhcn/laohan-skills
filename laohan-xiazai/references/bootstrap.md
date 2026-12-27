@@ -9,7 +9,7 @@
 
 | 层 | 工具 | 安装 | 验证 |
 |----|------|------|------|
-| **必装**（通用下载/转码） | yt-dlp + ffmpeg | `pip3 install -U "yt-dlp[default]"`（YouTube 完整支持需完整依赖+JS runtime，见 [官方 dependencies](https://github.com/yt-dlp/yt-dlp#dependencies)） | `yt-dlp --version && ffmpeg -version` |
+| **必装**（通用下载/转码） | yt-dlp + Deno + ffmpeg | `pip3 install -U "yt-dlp[default,deno]"`（macOS 可 `brew install yt-dlp deno ffmpeg`；无 Deno 时传 `--js-runtimes node` 解 YouTube EJS） | `yt-dlp --version && deno --version && ffmpeg -version` |
 | **平台封装**（30+ 平台主力） | opencli | `npm install -g @jackwener/opencli`（需 **Node ≥20.18.1**；Cookie 命令另需 Chrome 装扩展，见 `opencli doctor` 引导） | `opencli list` |
 | **搜索/阅读**（13 平台统一入口） | agent-reach | `pipx install git+https://github.com/Panniantong/agent-reach.git`（⚠️ PyPI 同名包是别人的项目，必须从官方仓装） | `agent-reach doctor` |
 | **AI 增强爬取**（免费开源，批量页面→结构化） | Crawl4AI | `pip3 install crawl4ai && crawl4ai-setup`（LLM 结构化提取需另配模型——本地 Ollama 免费或云端 API 计费；纯 Markdown 提取不需模型） | `python3 -c "import crawl4ai"` |

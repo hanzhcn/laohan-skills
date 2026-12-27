@@ -5,11 +5,12 @@
 被 bot 检测拦截（HTTP 429/403）时**加 `--cookies-from-browser <浏览器>`**（chrome/chromium/firefox/edge/safari 按用户实际浏览器选）——无 cookie 也可能成功，按报错决定，不必默认全加：
 
 ```bash
-yt-dlp -o "%(title)s.%(ext)s" <url>                       # 先裸跑
-yt-dlp --cookies-from-browser chrome -o "%(title)s.%(ext)s" <url>   # 被拦时加 cookie
+yt-dlp -o "%(title)s.%(ext)s" <url>                                  # 先裸跑（系统有 Deno >=2.3 自动解 EJS）
+yt-dlp --js-runtimes node -o "%(title)s.%(ext)s" <url>               # 无 Deno 时显式用 Node 20+ 解 EJS
+yt-dlp --cookies-from-browser chrome -o "%(title)s.%(ext)s" <url>    # 遇 bot 拦截时加 cookie
 ```
 
-YouTube 完整支持需 yt-dlp 完整依赖 + JS runtime（2026 起部分视频需 EJS 解密）：`pip3 install -U "yt-dlp[default]"`，详见 [官方 dependencies](https://github.com/yt-dlp/yt-dlp#dependencies)。
+YouTube 高清流自 2026 起要求 **EJS（External JavaScript Runtime）** 解 `nsig` 签名：推荐装 **Deno ≥ 2.3**（yt-dlp 默认启用）或传 `--js-runtimes node`；pip 安装用 `pip3 install -U "yt-dlp[default,deno]"`，详见 [官方 dependencies](https://github.com/yt-dlp/yt-dlp#dependencies)。若报 `No supported JavaScript runtime could be found` 或仅返回 360p，先补 JS runtime 再重跑。
 
 ## 获取字幕
 

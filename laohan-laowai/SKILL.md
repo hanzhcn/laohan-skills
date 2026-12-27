@@ -11,7 +11,7 @@ description: 老外博主数字人全流程总控（含 laohan-yinse）。同一
 
 ## 0. 前置（项目根与索引）
 
-- 当前活跃项目根固定为 `/Users/hanzhmacbookair/Documents/laohan-laowai`（艾米号，下文记 `$PROJECT_ROOT`；2026-11-12 核实修正——旧根 `laowai/1chengzhang` 已不存在，本 skill 早期版本围绕它建立，Deborah/海思博士历史实例的路径仅存档不指向）；执行本 skill 前 `cd $PROJECT_ROOT` 或全程用绝对路径。**不要**在 `~/Documents/laohanvideo` 根执行本项目命令——那是 Motion 项目，仅借用其 `motion/tools/` 工具。
+- 当前活跃项目根为 `$PROJECT_ROOT`（默认 `~/Documents/laohan-laowai`，按当前 cwd 或任务绑定目录定位；旧根 `laowai/1chengzhang` 已不存在，历史实例路径仅存档不指向）；执行本 skill 前 `cd "$PROJECT_ROOT"` 或全程使用绝对路径。**不要**在 `laohanaivideo` / `laohanvideo` 目录根执行本项目命令。
 - 先读 `$PROJECT_ROOT/AGENTS.md` 与 `$PROJECT_ROOT/docs/INDEX.md`；文中 `assets/...`、`docs/...`、`subtitles-epXX.ass` 等相对路径均相对项目根解析。
 - 预检：`test -f docs/INDEX.md` 失败即停并报缺项，不猜路径、不换项目根。
 
