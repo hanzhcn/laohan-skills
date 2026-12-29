@@ -105,61 +105,83 @@ opencli wechat-channels publish <video>      # [write] 发布视频到视频号
 opencli wechat-channels whoami               # 登录态确认
 ```
 
-**下载别人视频**——自动路线只有一条：元宝路线（方案 B）。原 MITM 代理方案 A 及其一键脚本 `scripts/wx-video-download.sh` 已于 2026-12-08 从本 skill 移出，原因与替代的手工流程见本节末。
+**下载别人视频（2026-12-29 全链实测）**：统一入口 `scripts/shipinhao-yuanbao.py`（纯 Python 标准库，仅独立 `login` 需 playwright），**不装根证书、不改系统代理**。按顺序走三档：
 
-> **⚠️ 用前时效检查**：视频号没有稳定公开接口，本方法依赖逆向微信/元宝的行为，**随时可能失效**。失效时如实报告卡在哪一步，不自行加装证书/代理类工具，也不把网上未验证的方法纳入路线。
+> **⚠️ 用前时效检查**：视频号无稳定公开下载接口，元宝路线依赖逆向接口，**随时可能变更**；TikHub V2 为商业按次计费接口（0.01 美元/次），**须显式授权后再调用**。
 
-### 方案 B：元宝路线（唯一自动路线；外部用户主路径）
+### 第 0 步：零登录读元信息（免费、无需浏览器）
 
-skill 自包含脚本 `scripts/shipinhao-yuanbao.py`，走元宝→视频号两个固定 https 接口，**不装根证书、不改系统代理**。2026-10-21 实测验收通过；2026-12-08 只实测了本机 help、纯解析入口与隔离桩（`tests/test_shipinhao_url_guard.py`），未联网复测接口。
+直接 POST `channels.weixin.qq.com/finder-preview/api/feed/get_feed_info`（`shortUri`），1 秒拿到作者、标题、封面和图集 URL（不含视频流）：
 
-> **⚠️ 需要用户参与（AI 执行前必须先告知用户）**：`login` 需要**用户用微信扫码登录腾讯元宝账号**——会弹出浏览器窗口等用户扫码，这是人工动作，AI 无法代替。凭证（cookie）只保存在用户本机（`0600` 权限），不上传。首次登录一次，之后免登；凭证过期（401/403）时才需重新扫码。
-
-**首次配置**：
 ```bash
-# 依赖：python3 + playwright（下载与解析只用标准库）
-pip3 install playwright                       # 已装则跳过
-python3 scripts/shipinhao-yuanbao.py login    # 弹出浏览器→用户微信扫码登录元宝，一次性
-python3 scripts/shipinhao-yuanbao.py status   # 只验本地凭证结构，不向服务器验证
+python3 scripts/shipinhao-yuanbao.py meta "分享文本或链接" [--json]
 ```
-- 有真 Chrome 时脚本自动复用（免下 chromium）；无 Chrome 需 `playwright install chromium`
-- 凭证存 `~/.local/share/laohan-xiazai/yuanbao-cred.json`（0600），后续免登
 
-**取地址与下载**：
+### 路线 1（免费第 1 选）：元宝本人登录态 → 官方 preview 接口
+
+2026-12 实测确认：**元宝 `get_parse_result` 已强制要求本人登录态**（匿名调用返回 `HTTP 401 code=20000`），公共 worker（`sph.litao.workers.dev`）亦已下线。登录后走两步固定接口直出未加密 MP4，有 1A / 1B 两种使用方式：
+
+#### 方式 1A：浏览器页内 `$webApi` 桥接（推荐，免导出 Cookie；2026-12-29 实测全链通过）
+
+用户在日常 Chrome 登录过一次 `yuanbao.tencent.com` 即可复用，Cookie 不落盘、请求头由页面 `window.$webApi.setContextualRequestHeaders` 动态签出：
+
 ```bash
-python3 scripts/shipinhao-yuanbao.py resolve "分享文本或链接"                 # 只取地址并检查，不下载、不写文件
-python3 scripts/shipinhao-yuanbao.py "分享文本或链接" --allow-host <视频主机>  # 下载，文件落 ~/Downloads
-python3 scripts/shipinhao-yuanbao.py check-url "<url>" [--resolve]          # 纯解析检查；加 --resolve 只做解析
+# 1. 生成适配该链接的 $webApi JS（零网络）
+JS=$(python3 scripts/shipinhao-yuanbao.py browser-js "分享文本或链接")
+
+# 2. 用 chrome-use 在后台 tab 调元宝页内接口拿 playable_url（必须加 --wait-until domcontentloaded 避开页面长连接）
+chrome-use --session sph open --wait-until domcontentloaded https://yuanbao.tencent.com/
+PLAYABLE=$(printf '%s' "$JS" | chrome-use --session sph eval --stdin)
+chrome-use --session sph done
+
+# 3. 若返回 YUANBAO_LOGIN_REQUIRED，提示用户在 Chrome 扫码登录元宝后再试；
+#    拿到 playable_url（含 token & eid）后直接传给脚本下载（自动跳过元宝 Step 1，走固定接口 Step 2 + SSRF 防护）：
+python3 scripts/shipinhao-yuanbao.py "<playable_url>" [--out-dir <目录>]
 ```
-`resolve` 是无副作用入口：只调两个固定接口，打印视频主机与其公网解析结果，供用户确认后再下载。
+（本会话若加载了 `huashu-chrome` MCP，也可在元宝页内执行同段 `browser-js` 拿到 `playable_url` 后交给第 3 步。）
 
-**脚本的防御边界**（隔离桩测试覆盖，测试不发任何网络请求）：
-- **接口主机固定**为 `yuanbao.tencent.com` 与 `channels.weixin.qq.com`：仅 https、普通 TLS 主机校验、不跟重定向、不继承环境/系统代理；其余主机不发请求。
-- **站点返回的视频地址**：仅 https、443 端口、DNS 主机名（不接受 IP 字面量、带用户名密码的地址），且全部解析结果都是公网地址才可能下载——回环/私网/链路本地/ULA/CGNAT 等任一出现即拒绝，解析失败即拒绝。
-- **视频主机要显式许可**：没有可核的稳定视频媒体主机清单（2026-12-08 查公开资料未核出），脚本不默认信任任何返回主机。未加 `--allow-host <主机>`（或环境变量 `SHIPINHAO_MEDIA_HOSTS`，逗号分隔）时只报告地址并以退出码 3 结束，不下载。
-- **连接绑定**：实际连接只用同一次解析验证过的地址，不按主机名二次解析；TLS 的 SNI 与证书校验仍用原主机名。重定向不跟，只报状态码，不回显目标地址（可能带签名参数）。
-- 真实限制：固定接口与真实媒体主机的 TLS、并发网络在 2026-12-08 均未联网复测，地址绑定只有隔离桩证据（`tests/test_shipinhao_url_guard.py`）；脚本只用于经上述固定接口取回的地址，不要拿它下载来路不明的链接。
+#### 方式 1B：独立 CLI 凭证（适合无日常 Chrome / 无浏览器插件场景）
 
-**排障**：401/403 = 凭证过期，重跑 `login`；"未返回 playable_url" = 视频被删/限流或接口变更；解析第二步合法返回 201 非 200，别误判接口挂；"主机不在本次许可内" = 正常防护，确认主机可信后加 `--allow-host` 重跑。环境变量 `SHIPINHAO_CRED` 可自定义凭证路径。
+> **⚠️ 需要用户参与（AI 执行前须先告知）**：`login` 会弹浏览器等用户微信扫码登录元宝，凭证以 `0600` 原子存在 `~/.local/share/laohan-xiazai/yuanbao-cred.json`，不上传。
 
-**B' 匿名变体（2026-10-27 实测全链拉通，免扫码）**：元宝 `get_parse_result` **不要求登录态，匿名会话 Cookie 即可**（Chrome 未登录元宝的页面内 fetch 实测 200）。本机有 huashu-chrome MCP 时的零人工路径：① 开 tab 到 `yuanbao.tencent.com`（未登录即可）→ ② 页面内 `fetch` POST `https://yuanbao.tencent.com/api/weixin/get_parse_result`，body `{"type":"video_channel_url","url":"<sph链接>","scene":1}` → ③ 取返回 `data.playable_url` 的 `token`/`eid` 参数 → ④ POST `https://channels.weixin.qq.com/finder-preview/api/feed/get_feed_info`（body `{"baseReq":{"generalToken":<token>},"exportId":<eid>}`，无需 Cookie；用 curl 时不加 `-L`）→ ⑤ `h264VideoInfo.videoUrl` 直链。**纯 curl 裸调不行**：元宝 Cookie 由页面 JS 运行时写入（GET 首页不 set），必须真实浏览器页面承载。无凭证且 Jeffrey 不在（不能扫码）时走此路。第 ⑤ 步的直链主机同样没有可核清单：先 `python3 scripts/shipinhao-yuanbao.py check-url "<直链>" --resolve` 看主机与解析结果，用户确认可信后再下载；无法确认就停在这里。
+```bash
+pip3 install playwright                                    # 仅首次 login 需要
+python3 scripts/shipinhao-yuanbao.py login                 # 弹浏览器扫码一次
+python3 scripts/shipinhao-yuanbao.py status                # 只验本地结构
+python3 scripts/shipinhao-yuanbao.py resolve "分享文本或链接"  # 只取主机与公网解析，不下载
+python3 scripts/shipinhao-yuanbao.py "分享文本或链接" [--out-dir <目录>]
+```
+- 兼容输入：`weixin.qq.com/sph/<id>`、`channels.weixin.qq.com/finder-preview/pages/sph?id=<id>` 以及带 `token/eid` 的 `finder-preview/pages/feed` 链接。
+- 排障：`HTTP 401/403` 或业务码 `20000/1001/20036` = 元宝凭证过期（重跑 `login` 或切 1A）；解析 Step 2 合法返回 HTTP 201；图文/图集无视频流，改用 `meta --json` 取图片。
 
-**huashu-chrome 浏览器辅助（仅本机装了该 MCP 时；2026-10-22 实测定界，2026-10-27 部分修订）**：
-- ✅ **能做**：免登录读元信息——真 Chrome 打开 sph 分享链接（如 `https://weixin.qq.com/sph/xxx`），跳转 finder-preview 页可读标题/文案/作者/日期/点赞评论数，适合下载前核验内容
-- ✅ **能做（2026-10-27 修订）**：元宝页面内 fetch 走上方 B' 匿名变体全链取视频直链（旧"不能下载"结论仅限"直接在 finder-preview 页面等视频流"这条路）
-- ❌ **不能做**：在 finder-preview 页面直接抓视频流——网页端不播放视频号视频（只出"扫码前往微信观看"浮层，network 无 mp4/m3u8 请求），**别把这条路当下载方案再试**
-- 视频号助手网页版（channels.weixin.qq.com/platform）是创作者后台，需扫码登录且只能管理自己的内容，与下载别人视频无关
-- yt-dlp / Jina / Scrapling 全部无法获取视频号内容
+### 路线 2（付费第 2 选 / 兜底）：TikHub 微信视频号 V2 API（2026-12-29 实测下载+解密+ffmpeg 全片解码通过）
 
-### 手工流程（脚本不可用或视频主机无法确认时）
+适用场景：元宝返回受限/拿不到视频流、无法扫码登录元宝，或需要批量拉取号主作品列表/合集/评论/直播回放。
 
-- 由用户在微信客户端内打开该视频，用客户端自身的保存能力取文件；要不要用第三方抓取工具由用户自己决定。
-- 安装根证书、修改系统代理属于用户本机的系统变更：skill 不代做、不代装、不改代理，也不把这类操作写成"一键脚本"。
-- AI 在这条路线里只做两件事：用上方 huashu-chrome 辅助读元信息，以及如实报告自动路线卡在哪一步。
+> **⚠️ 计费提示**：`POST https://api.tikhub.io/api/v1/wechat_channels/v2/fetch_video_detail` 按次计费 **0.01 美元/次**，读取环境变量 `TIKHUB_API_KEY`（绝不打印或写进命令行）。须确认本次计费授权后再执行。
 
-### 已移出的旧路线（仅历史资料）
+```bash
+# 支持分享短链（weixin.qq.com/sph/...）、纯数字 object_id 或 export/ 开头的 export_id
+python3 scripts/shipinhao-yuanbao.py tikhub "分享文本或链接" [--out-dir <目录>]
+python3 scripts/shipinhao-yuanbao.py tikhub "分享文本或链接" --resolve   # 仅查地址与是否加密（同样会调一次 API）
 
-原「方案 A：wx_video_download MITM 代理」及其 `scripts/wx-video-download.sh`（自动拉取上游二进制、把 SunnyNet 证书装进系统信任、改系统代理并启动代理）已从本 skill 的路由与活路径移出，原件由 Git 历史恢复（提交 b5d3bcc 及之前）。`installer/` 下的独立安装包是单独发布的产品，不由本 skill 路由。维护者本机若残留该证书标签或系统代理设置，留给 Jeffrey 自行处置：skill 不检测、不移除、不改代理。
+# 若已有视频号加密 MP4 和对应 decode_key，可离线解密前 128KB：
+python3 scripts/shipinhao-yuanbao.py decrypt <enc.mp4> <out.mp4> <decode_key>
+```
+- **内置加密处理**：TikHub 返回的视频号原生 CDN 流前 **128 KB（131,072 字节）**经 ISAAC64 加密且地址常为 `http://finder.video.qq.com/...`。脚本自动把官方媒体域升级为 `https://`，下载后在本地用纯 Python ISAAC64（与 `ltaoo/wx_channels_download` `decrypt.go` 字节级一致）解密并校验 MP4 `ftyp` 头，失败自动丢弃残片。
+- **其他 V2 能力**（详见 `https://api.tikhub.io/openapi.json`）：`fetch_user_videos`、`fetch_channel_info`、`fetch_user_profile`、`fetch_collection_videos`、`fetch_video_comments`、`fetch_live_history`、`wechat_search/v2/fetch_search_videos`。注意：响应 `timeout` 须 ≥ 30 秒；64 位大整数 `id`/`object_id` 须按字符串处理；`decode_key` 与同次响应的视频 URL 一次性绑定。
+
+### 脚本防御边界（36 项零网络隔离桩测试覆盖 `tests/test_shipinhao_url_guard.py`）
+
+- **接口主机固定**：默认仅 `yuanbao.tencent.com` 与 `channels.weixin.qq.com`（显式 `tikhub` 子命令才放行 `api.tikhub.io`）；仅 https、普通 TLS 主机校验、公网单播解析、同次解析连接绑定、不跟重定向、不继承环境/系统代理。
+- **媒体主机许可**：仅 https、443、DNS 主机名、全公网单播解析与连接绑定；CLI 默认放行官方视频号 CDN 后缀（`video.qq.com`、`tc.qq.com`、`wxs.qq.com`、`weixin.qq.com`、`qpic.cn`、`gtimg.com`），仅这些官方域允许把原生 `http://` 升级为 `https://`。其余主机必须 `--allow-host`（或 `SHIPINHAO_MEDIA_HOSTS`）显式许可，否则以退出码 3 拒绝；传 `--strict-host` 可关闭默认后缀表。
+
+### 明确不采纳 / 已失效的路线（2026-12-29 实证，勿重复踩坑）
+
+- **❌ 原 B' 匿名免扫码变体**：已失效，未登录调元宝 `get_parse_result` 返回 `HTTP 401 code=20000`。
+- **❌ 第三方免费公开解析站**（如 `api.bugpk.com`、`api.aiys.net`）：实测 BugPk 返回 503；未知黑盒站点不稳定且存在隐私/篡改风险，不纳入路由。
+- **❌ finder-preview 页面直接等视频流 / yt-dlp / Jina**：网页端不播放视频（仅弹扫码浮层），均无效。
+- **⚠️ 本地 MITM 代理工具（手工备选，skill 不代装证书/改代理）**：原 `scripts/wx-video-download.sh` 已于 2026-12-08 移出（Git 历史 `b5d3bcc` 及之前可回看）。2026-12 微信 4.2.x 灰度启用 **LiteApp** 后，代理注入类工具频繁失效：`ltaoo/wx_channels_download`（最新 `v261123`）在 4.2.1.57 仍有无按钮 open issue（#639/#643/#648）；`nobiyou/wx_channel`（`v5.7.26`）切回 Web 模式但仅支持 Windows；`putyy/res-downloader` 4.0-beta.8 甚至有触发微信强制登出并封禁扫码 1 周的案例（issue #430）。仅当以上自动路线均不可用时，由用户自行决定在微信客户端内手动保存或使用第三方工具。
 
 ---
 

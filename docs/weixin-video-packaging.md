@@ -116,9 +116,11 @@ curl -s -X POST -H "Authorization: token $GH_TOKEN" \
 
 | 项目 | 版本 | 日期 |
 |------|------|------|
-| 上游源码 | **v260907（最新，2026-09-07 release）** | 2026-09-07 |
-| 本机二进制 `~/.local/bin/wx_video_download` | v260907（2026-10-12 从 v260524 升级，微信升级致旧版失效；旧版备份 `.bak-v260524`；wrapper 下载 URL 已改直连 ltaoo 上游） | 2026-10-12 |
+| 上游源码 | **v261123（最新，2026-11-23 release）** | 2026-12-29 核 |
+| 本机二进制 `~/.local/bin/wx_video_download` | 旧版（2026-10-27 更新，早于 v261123；旧版备份 `.bak-v260524`） | 2026-12-29 核 |
 | fork（hanzhcn）release | 仍为旧版，未同步 v260907 | 2026-10-12 |
 | laohan-skills 安装包 | v1.3.0（本地打包完成，**未端到端测试、未发布**——待测/产物位置/发布流程 → Git Tag `archive/governance-v1`） | 2026-07-18 |
 
-**失效排障（2026-10-12 判例）**：微信客户端升级会使旧版二进制失效（播放页不出现下载按钮）。升级流程：`gh api repos/ltaoo/wx_channels_download/releases --jq '.[0].tag_name'` 查新版 → 下载+SHA256 校验 → 替换二进制 → `sudo pkill -f wx_video_download` 后 sleep 3 再跑 wrapper（pgrep 误判坑）→ wrapper 已加 `sudo -v` 修 nohup sudo 无密码提示坑。详见 laohan-xiazai skill `references/other-platforms.md` 视频号段。
+**失效排障（2026-10-12 & 2026-12-29 判例）**：
+- 微信客户端升级会使旧版二进制失效（播放页不出现下载按钮）。2026-12 微信 4.2.x 灰度启用 **LiteApp** 后，即使上游最新 `v261123` 在 4.2.1.57 仍有大量无按钮 issue（#639/#643/#648），`putyy/res-downloader` 4.0-beta.8 亦有触发微信登出并封禁扫码 1 周案例（#430）。
+- 日常单条/批量下载视频号优先走 `laohan-xiazai/scripts/shipinhao-yuanbao.py`（元宝本人登录态 + TikHub V2 兜底），不依赖本地代理。仅确实要升级本地二进制时：`gh api repos/ltaoo/wx_channels_download/releases --jq '.[0].tag_name'` 查新版 → 下载+SHA256 校验 → 替换二进制。详见 laohan-xiazai skill `references/other-platforms.md` 视频号段。

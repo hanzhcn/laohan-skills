@@ -1,6 +1,6 @@
 # 人机验证应对
 
-> 自 `SKILL.md` 移入（laohan-xiazai 1.7.0，2026-11-29），内容为原文。维护者本机已停用 Scrapling，下方第 1 条（Scrapling stealthy 的 `solve_cloudflare`）只适用于外部机器；本机遇人机验证先用 huashu-chrome，过不去就用 `ask` 交还本人。
+> 自 `SKILL.md` 移入（laohan-xiazai 1.7.0，2026-11-29），维护者本机已停用 Scrapling，下方第 1 条（Scrapling stealthy 的 `solve_cloudflare`）只适用于外部机器；本机遇人机验证先用 `chrome-use` / `huashu-chrome`，过不去就交还本人处理（`chrome-use session handoff` / `ask`）。
 
 ### 人机验证（CAPTCHA/Cloudflare）应对层
 

@@ -1,17 +1,17 @@
 # TikTok 下载方法
 
-> 实测 2026-06-29：tikwm API **当前可用**（search 端点返回真实视频数据，未触发 Cloudflare）。CF 防护间歇性，若再次被拦则降级 yt-dlp / opencli。**不支持抖音**（抖音见 `references/douyin.md`）。
+> 实测 2026-12-29：**tikwm API 当前触发 Cloudflare 403 质询（`cf-mitigated: challenge`）**，单条免费下载改为首选 **`yt-dlp`**；批量下载或遇 IP 风控走 **TikHub API**。**不支持抖音**（抖音见 `references/douyin.md`）。
 >
-> **2026-11-08 判例更新：批量下载首选 TikHub**——本地 yt-dlp 连发 21 条即触发 TikTok IP 风控（"Your IP address is blocked"），同刻 tikwm 亦被 CF 拦（间歇性复发）；TikHub 服务端代取+CDN 直链一次 16 条全成。单条/低频仍可用 yt-dlp（免费）；批量/被风控→TikHub。凭证 `TIKHUB_API_KEY`（~/.zshrc，Jeffrey 2026-09-22 授权本地跑，按 API 请求计费，量级很小）。现成真源脚本：laowai `scripts/tikhub-fetch.py`（翻页全量→对照库→≥90s 过滤→分批下载→落盘即 SHA 台账）。
+> **2026-11-08 判例**：本地 yt-dlp 连发 21 条即触发 TikTok IP 风控（"Your IP address is blocked"）；TikHub 服务端代取+CDN 直链一次 16 条全成。单条/低频用 yt-dlp（免费）；批量/被风控→TikHub。凭证 `TIKHUB_API_KEY`（~/.zshrc，Jeffrey 2026-09-22 授权本地跑，按 API 请求计费，量级很小）。现成真源脚本：laowai `scripts/tikhub-fetch.py`（翻页全量→对照库→≥90s 过滤→分批下载→落盘即 SHA 台账）。
 >
-> 历史记录：2026-06 初 tikwm 曾被 Cloudflare 拦截，现已恢复。判断 tikwm 是否被拦——看 curl 返回是否 JSON（正常）还是 Cloudflare 验证页（被拦）。
+> 历史记录：tikwm 的 Cloudflare 防护呈间歇性（2026-06 曾拦截后恢复，2026-12-29 再次拦截）。判断 tikwm 是否可用——看 curl 返回是否 JSON（正常）还是 Cloudflare 验证页（被拦）。
 
 ## 推荐方法（按场景）
 
 | 场景 | 方法 | 需 Browser Bridge | 说明 |
 |------|------|------------------|------|
 | 批量/多视频收割 | **TikHub API** | 否 | 服务端代取不暴露本机 IP；无水印直链走 CDN；付费按请求计费（量级小） |
-| 单条/低频 | tikwm API 或 yt-dlp | 否 | 免费首选；tikwm 被 CF 拦或 yt-dlp 被 IP 风控时降级 TikHub |
+| 单条/低频 | **`yt-dlp`**（首选）→ tikwm API（备选） | 否 | `yt-dlp` 免费首选；tikwm 间歇受 CF 拦截；遇 IP 风控降级 TikHub |
 | 完整数据接口 | opencli | 是 | user/profile/search/explore（无下载命令） |
 
 ## TikHub API（批量首选，2026-11-08 实战验证）
@@ -33,7 +33,13 @@ curl -s "https://api.tikhub.io/api/v1/tiktok/app/v3/fetch_one_video?aweme_id=ID"
 - 抖音版同构（路径 douyin 换 tiktok），现成样例：laohanvideo `scripts/benchmark-fetch.mjs`
 - 直链有时效性，取到即下，不缓存 URL
 
-## tikwm API（单条免费首选）
+## yt-dlp（单条免费首选）
+
+```bash
+yt-dlp -o "%(title)s.%(ext)s" <tiktok-url>
+```
+
+## tikwm API（备选，间歇受 Cloudflare 403 拦截）
 
 ### 搜索视频
 
@@ -73,12 +79,6 @@ except Exception as e:
 - CDN URL 是临时的，获取后立即下载
 - 不能自己拼 URL（`/video/media/hd/ID.mp4` 格式已失效）
 - 若 curl 返回 Cloudflare 验证页（非 JSON），说明 CF 防护又起，降级 yt-dlp
-
-## yt-dlp（备选）
-
-```bash
-yt-dlp -o "%(title)s.%(ext)s" <tiktok-url>
-```
 
 ## opencli 命令（需 Browser Bridge）
 

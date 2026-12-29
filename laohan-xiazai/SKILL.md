@@ -1,7 +1,7 @@
 ---
 name: laohan-xiazai
 description: 互联网内容获取一站式——视频下载、音频提取与离线转文字、字幕、评论、博主数据及网页正文抓取，覆盖抖音/TikTok/YouTube/B站/小红书/知乎/公众号/视频号/微博/Twitter/Reddit 等 30+ 平台，按降级链自动选最优工具。Use when 用户要求下载视频/音频/字幕、抓评论/博主数据、读网页/公众号/帖子链接、本地离线转文字，或给出任意内容平台 URL/短链/BV号。纯技术查证与搜教程让位 laohan-sousuo。
-version: "1.8.0"
+version: "1.9.0"
 ---
 
 # 从互联网拿内容
@@ -14,9 +14,9 @@ version: "1.8.0"
 
 ## 不适用场景
 
-- 向平台写入由对应业务入口接手：视频发布/预填走 `laohan-fabu`（或项目自带发布工具）；运营/评论回复走 `laohan-yunying` 并单次核权。
+- 向平台写入由对应业务入口接手：视频发布/预填走项目自带发布工具（或经本次授权的 `opencli` 写命令）；运营/评论回复走 `laohan-yunying` 并单次核权。
 - 批量爬虫框架开发 → 本 skill 面向一次性/按需内容获取。
-- 未登录且必须登录的页面 → 提示用户先在日常 Chrome 登录，再用 `huashu-chrome` / `web-access` 复用登录态。
+- 未登录且必须登录的页面 → 提示用户先在日常 Chrome 登录，再用 `chrome-use` / `huashu-chrome` / `web-access` 复用登录态。
 - 付费/会员侵权下载 → 不处理。
 
 ## 前置检查（先查现行命令，不自动全量升级）
@@ -65,7 +65,7 @@ opencli doctor
 
 ### 场景 B：读网页 / 搜索 / 评论
 
-- 读文章/公开链接：先用 `web_reader`（或 `anysearch extract` / Jina Reader）；需要 JS 渲染、登录态或交互时用 `huashu-chrome` MCP；扩展离线时用 `web-access`（CDP 接管）。未拿到真实正文就如实报告，绝不凭记忆补。
+- 读文章/公开链接：先用 `web_reader`（或 `anysearch extract` / Jina Reader）；需要 JS 渲染、登录态或交互时优先用 `chrome-use`（或本会话已载入的 `huashu-chrome` MCP）；不可用时用 `web-access`（CDP 接管）。未拿到真实正文就如实报告，绝不凭记忆补。
 - 平台搜索与读文详见 `references/web-read-search.md`，评论采集详见 `references/comments.md`。纯技术查证让位 `laohan-sousuo`。
 
 ## 降级链（2026-12 实测，基于 opencli 2.2+ 与 yt-dlp 2026 EJS）
@@ -76,30 +76,30 @@ opencli doctor
 |------|-------|-------|-------|---------|
 | 抖音（视频/图文） | `opencli douyin detail <短链/链接/ID>`（合集用 `mix`） | 短链取 ID + 已登录浏览器读 `video.currentSrc` 或抓 `aweme/detail` | — | — |
 | 抖音（评论） | `opencli douyin comments <target>`（全量游标翻页，支持回复） | `douyin-session` 适配器 | — | — |
-| TikTok | tikwm API | `yt-dlp` | `opencli tiktok`（Browser Bridge） | — |
+| TikTok | `yt-dlp`（免费单条）/ `TikHub API`（批量或遇 IP 风控，按请求计费） | `tikwm API`（2026-12-29 实测遇 Cloudflare 403，间歇恢复时可用） | `opencli tiktok`（读数据/无下载） | — |
 | YouTube | `yt-dlp`（2026 需 Deno ≥ 2.3 或 `--js-runtimes node` 解 EJS；遇 bot 拦截加 `--cookies-from-browser chrome`） | `opencli youtube transcript`（字幕）/ `video` / `comments` | — | — |
 | B站 | `opencli bilibili download`（Browser Bridge） | `opencli bilibili subtitle` / `summary` | Jina Reader | — |
 | 小红书 | `opencli xiaohongshu download` / `note`（Browser Bridge） | `agent-reach` | Jina Reader | — |
 | 知乎 | `opencli zhihu download` / `question` / `answer-detail` | `agent-reach` | Jina Reader | — |
 | 公众号 | `opencli weixin download`（导出 Markdown；搜索用 `weixin search`） | `agent-reach` | Jina Reader | — |
-| 视频号 | 元宝路线 `scripts/shipinhao-yuanbao.py`（匿名通道失效时需扫码重登，仅允许已许可公网视频主机） | 用户在微信客户端内手动保存（skill 不装证书、不改系统代理） | — | — |
+| 视频号 | 元宝本人登录态路线 `scripts/shipinhao-yuanbao.py`（先 `meta` 零登录读元信息；下载优先 `chrome-use` 页内 `$webApi` 桥接免导出 Cookie，或 `login` 扫码存 0600 凭证） | `scripts/shipinhao-yuanbao.py tikhub`（TikHub V2 兜底，0.01 美元/次，自动本地 ISAAC64 解密；调用前确认计费授权） | 用户在微信客户端内手动保存（skill 不装证书、不改系统代理） | — |
 | 快手 | KS-Downloader（[JoeanAmier/KS-Downloader](https://github.com/JoeanAmier/KS-Downloader)） | 网页版 `kuaishou.com` + 浏览器 network 抓流 | — | — |
 | Instagram / X 媒体 | `gallery-dl`（需登录 cookie） | `agent-reach` / `bird`（推文正文） | — | — |
 | 直播流 m3u8/HLS | `ffmpeg -i "<m3u8>" -c copy out.mp4` | `yt-dlp "<m3u8>"` | — | — |
-| 未知平台 | `yt-dlp` | `web_reader` / `anysearch extract` | `huashu-chrome` / `web-access` | Jina Reader |
+| 未知平台 | `yt-dlp` | `web_reader` / `anysearch extract` | `chrome-use` / `huashu-chrome` / `web-access` | Jina Reader |
 
 降级要点：
 - **明确产物性质**：降级若只拿到字幕/正文/评论而非原视频，必须如实说明，不得冒充原下载成功。
 - 抖音不走 `yt-dlp`（无效）；纯 HTTP 静态 SSR（iesdouyin）已关闭，单条直走 `opencli douyin detail` 或已登录浏览器抓流。
 - B站 `yt-dlp` 裸拉易遇 HTTP 412，优先 `opencli bilibili download`。
-- 状态 200 但正文为空（反爬 JS 壳）时，跳过静态 HTTP 直进 `web_reader` → `huashu-chrome`。
+- **状态 200 但正文为空（反爬 JS 壳）时**，跳过静态 HTTP 直进 `web_reader` → `chrome-use` / `huashu-chrome`。
 - 切换降级方法时简要说明原因，不静默重试。
 
 第二层品类降级与通用兜底见 `references/browser-fallback.md`，人机验证见 `references/captcha.md`。
 
 ## 安全与关键注意
 
-- **SSRF 防护**：外部站点或接口返回的下载地址必须先核验协议与主机，只允许 `http(s)://` 公网地址；拒绝 `gopher://`、`file://` 及回环/内网地址并原样报告。
+- **SSRF 与计费防护**：外部站点或接口返回的下载地址必须先核验协议与主机，只允许 `http(s)://` 公网地址；拒绝 `gopher://`、`file://` 及回环/内网地址并原样报告。视频号脚本默认仅放行官方微信/腾讯视频 CDN 后缀（其余主机退出码 3 拒绝）；`tikhub` 兜底须显式调用且提前确认按次计费授权（0.01 美元/次）。
 - TikTok tikwm 与抖音 CDN 直链均带短时签名，获取后立即下载，失败不得将 JSON 报错保存为 MP4。
 - YouTube 字幕首选 `opencli youtube transcript`（干净正文免清洗）；下载高清流遇 `No supported JavaScript runtime` 时确保安装 Deno 或传 `--js-runtimes node`。
 

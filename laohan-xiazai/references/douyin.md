@@ -36,9 +36,9 @@ Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 (KHT
 
 播放器源不可得时，按宿主现有网络能力抓aweme/detail响应：
 
-1. 用 `huashu-chrome`（或 `playwright-cli` / 宿主浏览器工具）打开 `https://www.iesdouyin.com/share/video/{video_id}/`，页面自动跳转到 `www.douyin.com/video/{video_id}` 并渲染
+1. 用 `chrome-use` / `huashu-chrome`（或 `playwright-cli` / 宿主浏览器工具）打开 `https://www.iesdouyin.com/share/video/{video_id}/`，页面自动跳转到 `www.douyin.com/video/{video_id}` 并渲染
 2. 页面自己调用 `https://www.douyin.com/aweme/v1/web/aweme/detail/?aweme_id={video_id}`——签名（a_bogus/msToken）由浏览器自动计算，无需关心
-3. 从 network 抓该请求的响应体（`huashu-chrome` 的 `network` 工具按 URL 过滤 `aweme/detail` 并用 `body` 参数取响应体）
+3. 从 network 抓该请求的响应体（`chrome-use` / `huashu-chrome` 的网络工具按 URL 过滤 `aweme/detail` 取响应体）
 4. JSON 路径：`aweme_detail.video.play_addr.url_list[0]` → CDN直链；`bit_rate`数组含多码率备选。实际清晰度/编码以下载后的ffprobe为准，不保证都是1080p
 5. curl 带 `Referer: https://www.douyin.com/` 下载，**拿到立即下载**——CDN 直链带签名时效（约几小时）
 
@@ -141,9 +141,9 @@ async with Scraper() as s:  # 1.2.9 已不支持 async with
     data = await s.hybrid_parsing("https://v.douyin.com/xxx")
 ```
 
-## 抓取评论（douyin-session adapter）
+## 抓取评论（首选 `opencli douyin comments`，兜底 `douyin-session`）
 
-`~/.agents/skills/adapters/perf-data/douyin-session/crawler.py` 提供基于 Playwright 的评论抓取，支持任意公开视频。（本机扩展，非 laohan-skills 自带；opencli 无抖音评论命令，评论需靠此 adapter 或第三方库）
+`opencli 2.2+` 已原生支持 `opencli douyin comments <target>`（按游标全量翻页，可选带回复），评论采集优先用它。仅当 opencli 异常时才降级到本机 Playwright 适配器 `~/.agents/skills/adapters/perf-data/douyin-session/crawler.py`（本机扩展，非 laohan-skills 自带）：
 
 ```python
 import sys, asyncio, os
@@ -365,7 +365,7 @@ opencli douyin hashtag suggest --cover <封面URI> -f json
 
 ## 上传与发表的项目入口
 
-上传、预填、保存草稿、发表或修改排期交给 `laohan-fabu`。由该入口绑定项目本期素材、平台和本轮授权，并回读对应状态。下载和数据查询仅处理只读事项。
+上传、预填、保存草稿、发表或修改排期交给项目自带发布工具（或经本次授权的 `opencli douyin` 写命令），由对应入口绑定本期素材、平台和本轮授权，并回读对应状态。本 skill 仅处理只读下载和数据查询。
 
 ## 合集与活动
 
@@ -382,6 +382,9 @@ opencli douyin activities -f json
 
 | 命令 | 用途 | 需登录 | 场景 |
 |------|------|--------|------|
+| `detail` | 单条视频全解（短链/链接/ID → 文案/互动/作者/下载地址/图集） | Browser Bridge | 单条下载首选 |
+| `comments` | 单条视频全部评论（游标翻到底，可选带回复） | Browser Bridge | 评论采集首选 |
+| `mix` | 合集（短剧分集）全部视频，按集数排序 | Browser Bridge | 合集下载 |
 | `search` | 关键词搜索视频流 | Browser Bridge | 竞品/选题搜索（首选） |
 | `user-videos` | 获取指定用户视频列表 | Browser Bridge | 监测博主更新 |
 | `videos` | 获取自己作品列表 | Browser Bridge | 贤德数据分析 |

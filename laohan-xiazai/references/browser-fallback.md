@@ -2,7 +2,7 @@
 
 > 自 `SKILL.md` 移入（laohan-xiazai 1.7.0，2026-11-29），除本段说明外为原文。
 
-维护者本机现行路线：公开正文先用 web_reader（见 `web-read-search.md`）；需要 JS、登录态或交互直接进 huashu-chrome；huashu-chrome 扩展离线，或要视频帧采样、本地书签历史检索时用 web-access。下方流程图里的 Scrapling get 与 stealthy 两层保留给外部机器，维护者本机已停用，遇到直接跳下一层。遇人机验证用 huashu-chrome 的 `ask` 交还本人。
+维护者本机现行路线：公开正文先用 `web_reader` / `anysearch extract`（见 `web-read-search.md`）；需要 JS、登录态或交互优先用 **`chrome-use`**（或本会话已载入的 `huashu-chrome` MCP）；不可用或要视频帧采样、本地书签历史检索时用 `web-access`。下方流程图里的 Scrapling 与外部工具保留给未停用它们的外部机器，维护者本机已停用 Scrapling，遇到直接跳下一层。遇人机验证用浏览器 `handoff` / `ask` 交还本人。
 
 ### 第二层：品类降级（平台路由全部失败时）
 
@@ -13,8 +13,8 @@
   ↓ 问题：普通公开网页正文
 轻量直读 → web_reader / anysearch extract / Jina Reader（免浏览器，秒级）
   ↓ 问题：页面需要 JS 渲染 / 登录态 / 多步交互（点击/翻页/表单/上传）
-真浏览器登录态 → huashu-chrome MCP（日常 Chrome 真登录态 + snapshot/click/fill/act/network；遇人机验证用 ask 交还本人）
-  ↓ 问题：huashu-chrome 扩展离线，或需要视频帧采样 / 本地书签历史检索
+真浏览器登录态 → chrome-use（日常 Chrome 真登录态 CLI，推荐）或 huashu-chrome MCP；遇人机验证交还本人
+  ↓ 问题：上述扩展离线，或需要视频帧采样 / 本地书签历史检索
 CDP 接管 → web-access（接管日常 Chrome，天然登录态）
   ↓ 问题：批量页面要结构化 Markdown/JSON 提取（本地免费，2026 主流开源方案）
 AI 爬取 → Crawl4AI（`pip3 install crawl4ai`，输出 Markdown/JSON；可选本地 Ollama）
@@ -25,15 +25,14 @@ AI 浏览器 → browser-use（AI 理解页面结构、自主操作）
 ```
 
 **每层解决的问题不同，不要跳层**：
-- 普通网页 → Scrapling get（最轻，HTTP 直接请求）
-- JS 渲染 / 登录态 / 多步交互 → **huashu-chrome（2026-10-21 起首选**，真登录态+效果证据+站点经验；工具：snapshot 拍元素清单、click/type/fill 操作、act 一次跑多步、fetch 带 cookie 调接口、network 看接口。前置：`npx huashu-chrome doctor` 显示扩展在线）
-- 反爬拦截 → Scrapling stealthy（隐身模式绕过检测）
-- 批量页面要结构化提取 → Crawl4AI（本地 AI 爬取，2026-10 调研：开源主流，外部机器 `pip3 install crawl4ai` 即得）
+- 普通公开网页 → `web_reader` / `anysearch extract` / Jina Reader（最轻，HTTP 秒级；外部机器也可用 Scrapling get）
+- JS 渲染 / 登录态 / 多步交互 → **`chrome-use`（2026-12 本机首选）** / `huashu-chrome` MCP（真登录态+结构化 snapshot/read/eval/network，结束记用 `chrome-use done` 清理本任务 tab）
+- 批量页面要结构化提取 → Crawl4AI（本地 AI 爬取，开源主流，外部机器 `pip3 install crawl4ai` 即得）
 - 页面看不懂 → browser-use（AI 理解能力）
-- huashu-chrome 离线时的登录态兜底 / 视频采样 → web-access（CDP 接管）
-- 精确操作 → Playwright（人工级控制）
+- 扩展离线时的登录态兜底 / 视频采样 → web-access（CDP 接管）
+- 精确操作 / 硬反爬 → Playwright（人工级控制；外部机器另可选 Camoufox / Scrapling stealthy）
 
-**成本递增，能浅不深**：Scrapling get（HTTP 秒级）< huashu-chrome（自家 Chrome，秒级）< Scrapling stealthy（反检测）< Crawl4AI（本地 AI 提取，免 API 费）< browser-use（需调 LLM API）< web-access（需 CDP 连接）< Playwright（需写代码）
+**成本递增，能浅不深**：轻量直读（HTTP 秒级）< `chrome-use` / `huashu-chrome`（自家 Chrome，秒级）< Crawl4AI（本地 AI 提取，免 API 费）< browser-use（需调 LLM API）< web-access（需 CDP 连接）< Playwright（需写代码）
 
 ## 通用兜底
 

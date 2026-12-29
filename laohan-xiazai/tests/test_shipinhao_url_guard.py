@@ -433,6 +433,187 @@ class GuardTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             m.extract_share_url("https://weixin.qq.com.evil.example/sph/ABC123")
 
+    # ---- 目标规范化与官方媒体 http→https 升级 ----
+    def test_parse_target_variants(self):
+        m = self.mod
+        t1 = m.parse_target("快看 https://weixin.qq.com/sph/AbDDO7T8jp，太强了")
+        self.assertEqual(t1["mode"], "sph")
+        self.assertEqual(t1["short_id"], "AbDDO7T8jp")
+        self.assertEqual(t1["share_url"], "https://weixin.qq.com/sph/AbDDO7T8jp")
+
+        t2 = m.parse_target("https://channels.weixin.qq.com/finder-preview/pages/sph?id=AbDDO7T8jp")
+        self.assertEqual(t2["mode"], "sph")
+        self.assertEqual(t2["short_id"], "AbDDO7T8jp")
+        self.assertEqual(t2["share_url"], "https://weixin.qq.com/sph/AbDDO7T8jp")
+
+        t3 = m.parse_target("https://channels.weixin.qq.com/finder-preview/pages/feed?token=TOK1&eid=EID2")
+        self.assertEqual(t3["mode"], "direct_feed")
+        self.assertEqual((t3["token"], t3["eid"]), ("TOK1", "EID2"))
+
+    def test_upgrade_official_media_https_only_official_hosts(self):
+        m = self.mod
+        self.assertEqual(
+            m.upgrade_official_media_https("http://finder.video.qq.com/v.mp4?enc=1"),
+            "https://finder.video.qq.com/v.mp4?enc=1",
+        )
+        self.assertEqual(
+            m.upgrade_official_media_https("http://finder.video.qq.com:80/v.mp4"),
+            "https://finder.video.qq.com/v.mp4",
+        )
+        # 非官方域、非 80 端口、带 userinfo 或伪造后缀一律不升级（交给 parse_https_url 拒绝）
+        for unchanged in [
+            "http://evil.example/v.mp4",
+            "http://finder.video.qq.com.evil.example/v.mp4",
+            "http://finder.video.qq.com:8080/v.mp4",
+            "http://user:pw@finder.video.qq.com/v.mp4",
+            "https://finder.video.qq.com/v.mp4",
+        ]:
+            with self.subTest(url=unchanged):
+                self.assertEqual(m.upgrade_official_media_https(unchanged), unchanged)
+        with self.assertRaises(m.UrlRefused):
+            m.parse_https_url(m.upgrade_official_media_https("http://evil.example/v.mp4"))
+
+    # ---- 纯 Python ISAAC64 解密（与 ltaoo/wx_channels_download decrypt.go 字节级对齐） ----
+    def test_isaac64_matches_go_golden_vectors(self):
+        import hashlib
+        m = self.mod
+        # Golden SHA256 vectors cross-verified against ltaoo/wx_channels_download decrypt.go
+        vectors = [
+            ("0", "9d39247e33776d41", "e1662af3b7e59867"),
+            ("1234567890123456789", "981c44954c02d3c6", "7a760c59b0fddef2"),
+            ("18446744073709551615", "7c38fd3a2e7cd8ad", "5afbffd76305e814"),
+        ]
+        for key, head_prefix, sha_prefix in vectors:
+            with self.subTest(key=key):
+                ks = m.generate_wechat_keystream(key, m.WECHAT_ENC_LEN)
+                self.assertEqual(len(ks), m.WECHAT_ENC_LEN)
+                self.assertTrue(ks[:8].hex().startswith(head_prefix))
+                self.assertTrue(hashlib.sha256(ks).hexdigest().startswith(sha_prefix))
+        with self.assertRaises(ValueError):
+            m.Isaac64(-1)
+        with self.assertRaises(ValueError):
+            m.Isaac64(1 << 64)
+
+    def test_decrypt_wechat_file_roundtrip_and_plain_tail(self):
+        m = self.mod
+        key = "1234567890123456789"
+        plain = b"\x00\x00\x00\x18ftypisom" + (b"\xAB" * (m.WECHAT_ENC_LEN + 4096))
+        encrypted = m.decrypt_wechat_bytes(plain, key)
+        self.assertFalse(m.is_mp4_header(encrypted))
+        # 前 128KB 加密，128KB 之后明文保持不变
+        self.assertEqual(encrypted[m.WECHAT_ENC_LEN:], plain[m.WECHAT_ENC_LEN:])
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "enc.mp4")
+            dst = os.path.join(d, "dec.mp4")
+            with open(src, "wb") as f:
+                f.write(encrypted)
+            self.assertTrue(m.decrypt_wechat_file(src, dst, key))
+            with open(dst, "rb") as f:
+                self.assertEqual(f.read(), plain)
+            # 错 key 应判非 MP4
+            bad_dst = os.path.join(d, "bad.mp4")
+            self.assertFalse(m.decrypt_wechat_file(src, bad_dst, "99999"))
+
+    # ---- 元宝业务码、直连 Step2 与公开元信息 ----
+    def test_direct_feed_skips_yuanbao_without_cred(self):
+        m = self.mod
+        m.load_cred = lambda: None
+        self.wire(b'HTTP/1.1 201 Created\r\nContent-Type: application/json\r\n'
+                  b'Connection: close\r\n\r\n'
+                  b'{"errCode":0,"data":{"feedInfo":{"description":"demo","h264VideoInfo":'
+                  b'{"videoUrl":"http://finder.video.qq.com/a.mp4"}}}}')
+        got = m.resolve_media("https://channels.weixin.qq.com/finder-preview/pages/feed?token=T1&eid=E1")
+        self.assertEqual(got, ("https://finder.video.qq.com/a.mp4", "demo", "E1"))
+        self.assertEqual(self.tcp, [("channels.weixin.qq.com", ["8.8.8.8"])])
+
+    def test_yuanbao_auth_biz_code_20000_rejected_clearly(self):
+        m = self.mod
+        m.load_cred = lambda: {"cookie": "hy_user=u1; hy_token=t1", "headers": {}}
+        self.wire(b'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n'
+                  b'{"error":{"code":"20000","message":"auth"}}')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertIsNone(m.resolve_media("https://weixin.qq.com/sph/AbDDO7T8jp"))
+        self.assertIn("20000", out.getvalue())
+        self.assertIn("login", out.getvalue())
+        # 确认即便 cred.headers 为空也自动补齐基线头
+        sent = self.last_sock.sent.decode()
+        self.assertIn("X-Id: u1", sent)
+        self.assertIn("T-Userid: u1", sent)
+
+    def test_fetch_public_meta_zero_login(self):
+        m = self.mod
+        self.wire(b'HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n'
+                  b'{"errCode":0,"data":{"authorInfo":{"nickname":"tester"},"feedInfo":{"description":"hi","coverUrl":"https://qpic.cn/c.jpg"}}}')
+        meta = m.fetch_public_meta("https://weixin.qq.com/sph/AbDDO7T8jp")
+        self.assertEqual(meta["author"], "tester")
+        self.assertEqual(meta["title"], "hi")
+        self.assertFalse(meta["has_video"])
+
+    def test_browser_js_contains_webapi_and_escaped_url(self):
+        m = self.mod
+        js = m.build_browser_eval_js("看这个 https://channels.weixin.qq.com/finder-preview/pages/sph?id=AbDDO7T8jp")
+        self.assertIn("window.$webApi", js)
+        self.assertIn("setContextualRequestHeaders", js)
+        self.assertIn("https://weixin.qq.com/sph/AbDDO7T8jp", js)
+        self.assert_no_connection()
+
+    # ---- TikHub V2 兜底与自动解密（隔离桩，零网络） ----
+    def test_tikhub_host_not_allowed_in_default_post_json(self):
+        m = self.mod
+        with self.assertRaises(m.UrlRefused):
+            m.post_json(m.TIKHUB_VIDEO_API, {}, {})
+        self.assert_no_connection()
+
+    def test_tikhub_missing_key_sends_nothing(self):
+        m = self.mod
+        old = os.environ.pop("TIKHUB_API_KEY", None)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertIsNone(m.resolve_tikhub("https://weixin.qq.com/sph/AbDDO7T8jp"))
+        finally:
+            if old is not None:
+                os.environ["TIKHUB_API_KEY"] = old
+        self.assert_no_connection()
+
+    def test_tikhub_download_decrypts_and_drops_bad_key(self):
+        m = self.mod
+        key = "1234567890123456789"
+        plain = b"\x00\x00\x00\x18ftypisom" + (b"\x55" * 20000)
+        enc = m.decrypt_wechat_bytes(plain, key)
+        self.wire(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: %d"
+                  b"\r\nConnection: close\r\n\r\n" % len(enc) + enc)
+        m.resolve_tikhub = lambda t: {
+            "video_url": "https://finder.video.qq.com/v.mp4",
+            "decode_key": key,
+            "title": "加密测试",
+            "id": "14941130915890399732",
+            "author": "a",
+        }
+        with tempfile.TemporaryDirectory() as d:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = m.cmd_tikhub("https://weixin.qq.com/sph/AbDDO7T8jp", list(m.DEFAULT_MEDIA_HOSTS), out_dir=d)
+            self.assertEqual(rc, 0)
+            files = sorted(Path(d).iterdir())
+            self.assertEqual(len(files), 1)
+            self.assertEqual(files[0].read_bytes(), plain)
+
+        # 错 decode_key：解密后无 ftyp，必须丢弃临时文件并退出 1
+        self.wire(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: %d"
+                  b"\r\nConnection: close\r\n\r\n" % len(enc) + enc)
+        m.resolve_tikhub = lambda t: {
+            "video_url": "https://finder.video.qq.com/v.mp4",
+            "decode_key": "42",
+            "title": "错密钥测试",
+            "id": "14941130915890399732",
+            "author": "a",
+        }
+        with tempfile.TemporaryDirectory() as d:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = m.cmd_tikhub("https://weixin.qq.com/sph/AbDDO7T8jp", list(m.DEFAULT_MEDIA_HOSTS), out_dir=d)
+            self.assertEqual(rc, 1)
+            self.assertEqual(os.listdir(d), [])
+
 
 if __name__ == "__main__":
     sys.exit(0 if unittest.main(verbosity=2, exit=False).result.wasSuccessful() else 1)

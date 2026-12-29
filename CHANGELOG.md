@@ -2,6 +2,12 @@
 
 所有重要变更都会记录在此文件中。
 
+## [2026-12-29] - 视频号下载全链修复与 TikHub V2 兜底、xiazai 路由对齐
+
+- **laohan-xiazai** v1.9.0 —
+  - 视频号：`scripts/shipinhao-yuanbao.py` 新增零登录 `meta` 公开元信息直调、`browser-js`（`chrome-use` 页内 `$webApi` 桥接，免导出 Cookie）、`finder-preview` 链接规范化、元宝基线请求头自动补全与业务码（`20000/1001/20036`）过期判别、官方视频号 CDN 默认后缀放行与 `http→https` 升级；新增显式 `tikhub` 付费兜底（TikHub 微信视频号 V2，0.01 美元/次）与内置纯 Python ISAAC64 前 128KB 解密（含独立 `decrypt` 子命令，`tests/test_shipinhao_url_guard.py` 扩至 36 项并实测全链下载+ffmpeg 解码通过）。移除已失效的元宝匿名免登变体描述，补记微信 4.2.x LiteApp 灰度与 `res-downloader` 风控事实。
+  - 其他平台与路由：TikTok 单条首选由被 Cloudflare 403 拦截的 `tikwm` 切回 `yt-dlp`；浏览器层补入 `chrome-use`（兼容 `huashu-chrome`），清理 `laohan-fabu`、`douyin.md`（补 `detail`/`comments`/`mix`）及 `browser-fallback.md`（Scrapling 排序）的残留矛盾；同步更新 `docs/weixin-video-packaging.md` 上游版本表至 `v261123`。
+
 ## [2026-12-05] - 下载地址先验再抓
 
 - **laohan-xiazai** — 入口「关键注意事项」补一条：外部站点或接口返回的下载地址先验协议与目标再抓，非 `http(s)` 协议或指向回环/内网的地址不访问、原样报告，用户自己给的地址不受此限。起因是实测某渠道页的安卓下载接口返回 `gopher://127.1:3000` 伪造请求而非安装包，用 curl 照抓会向本机回环发出该请求。版本号未变，入口 5,370→5,548 字符。

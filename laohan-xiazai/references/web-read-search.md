@@ -2,13 +2,13 @@
 
 > 自 `SKILL.md` 移入（laohan-xiazai 1.7.0，2026-11-29），除「现行读文路线」外为原文。
 
-### 现行读文路线（2026-11-29 起）
+### 现行读文路线（2026-12 起）
 
 读文章、读链接、搜内容，统一从 `SKILL.md` 进，按下面的顺序：
 
-1. **公开正文** → `web_reader`（MCP 直调 webReader，服务端抓取；本会话工具列表里没有就跳过）。资讯站、博客、文章页这类免登录页面先试它。
-2. **需要 JS 渲染、登录态、多步交互，或 web_reader 取不到** → **huashu-chrome MCP**（用户日常 Chrome 的真登录态，每步带效果证据）。遇人机验证用 `ask` 交还本人。
-3. **huashu-chrome 扩展离线**，或要视频帧采样、本地书签历史检索 → **web-access**（CDP 接管，调用要点见 `browser-fallback.md`）。
+1. **公开正文** → `web_reader`（MCP 直调 webReader，服务端抓取；本会话工具列表里没有就用 `anysearch extract` 或跳过）。资讯站、博客、文章页这类免登录页面先试它。
+2. **需要 JS 渲染、登录态、多步交互，或公开直读取不到** → **`chrome-use`**（用户日常 Chrome 真登录态 CLI，推荐；或本会话已载入的 `huashu-chrome` MCP）。遇人机验证交还本人。
+3. **上述扩展离线**，或要视频帧采样、本地书签历史检索 → **web-access**（CDP 接管，调用要点见 `browser-fallback.md`）。
 
 Scrapling 层（get 与 stealthy_fetch）和 Jina Reader 保留给未停用它们的外部机器；维护者本机已停用 Scrapling，遇到直接跳下一层。
 
@@ -24,8 +24,8 @@ Scrapling 层（get 与 stealthy_fetch）和 Jina Reader 保留给未停用它�
 | 微博 | opencli weibo | agent-reach | Jina Reader | — |
 | B站 | opencli bilibili | agent-reach | Jina Reader | — |
 | 抖音 | `opencli douyin search`（搜索）/ `detail`（单条）/ `comments`（全量评论） | `dy-cli`（statistics 字段全，pip 装+扫码，见 `references/douyin.md`） | 同命令 trace/autofix + `opencli browser` 绑定当前登录页只读取证 | `douyin-session`（评论兜底） |
-| TikTok | opencli tiktok（需 Browser Bridge） | agent-reach | Playwright / huashu-chrome | — |
-| 任意平台 | agent-reach（13平台搜索/阅读，含 GitHub/RSS/V2EX/Twitter/Reddit/小宇宙/Exa 等） | `anysearch extract` / `web_reader` | Jina Reader | `huashu-chrome` |
+| TikTok | opencli tiktok（需 Browser Bridge） | agent-reach | Playwright / chrome-use / huashu-chrome | — |
+| 任意平台 | agent-reach（13平台搜索/阅读，含 GitHub/RSS/V2EX/Twitter/Reddit/小宇宙/Exa 等） | `anysearch extract` / `web_reader` | Jina Reader | `chrome-use` / `huashu-chrome` |
 
 **agent-reach 触发场景**：用户说"读一下这个链接""这个公众号文章"，或给出非视频的社交平台链接。纯技术查证类搜索不进本 skill（让位 laohan-sousuo）。
 
