@@ -1,0 +1,13 @@
+{
+  "scripts": {
+    "status": {
+      "type": "script",
+      "command": "git status --short"
+    }
+  },
+  "metadataGeneration": {
+    "branchName": {
+      "instructions": "Use lowercase ASCII kebab-case prefixed with feat/, fix/, docs/, or chore/ and include the skill name when applicable."
+    }
+  }
+}
