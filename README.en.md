@@ -11,7 +11,7 @@
 [![Skills](https://img.shields.io/badge/Curated_Skills-9-blue.svg)](#all-9-skills)
 [![Platform](https://img.shields.io/badge/Works_with-Claude_Code_%7C_Antigravity_%7C_Codex_%7C_Paseo-green.svg)](https://agentskills.io/)
 
-**English** · **[中文](./README.md)** · [Website (laohan.ai)](https://laohan.ai) · [Prompt Cheat Sheet](https://prompt.hanzhenhua.com) · [Digital Human Studio](https://a.hanzhenhua.com)
+**English** · **[中文](./README.md)** · [Website (laohan.ai)](https://laohan.ai) · [Skills Doctor](https://github.com/hanzhcn/laohan-skillsdoctor) · [Prompt Cheat Sheet](https://prompt.hanzhenhua.com) · [Digital Human Studio](https://a.hanzhenhua.com)
 
 </div>
 
