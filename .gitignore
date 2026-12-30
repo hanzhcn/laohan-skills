@@ -11,3 +11,10 @@ __pycache__/
 
 # codegraph 本地索引（不入库）
 .codegraph/
+
+# 预编译安装包大二进制走 GitHub Releases，不入 Git
+installer/mac/wx_video_download
+installer/windows/wx_video_download.exe
+installer/windows/*_Setup.exe
+*.dmg
+

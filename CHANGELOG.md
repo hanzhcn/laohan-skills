@@ -17,7 +17,10 @@
   - **laohan-douyinsousuo** v3.4.0 — 清理退役 `laohan-fabu` 与硬编码路径，对齐 `chrome-use` 降级，`sleep` 改为跨平台 Node `Atomics.wait`（5/5 单测全绿）。
   - **laohan-chuangzuo** v4.0.0 — 从 56KB/251KB 巨无霸瘦身为干净的口播创作核心（保留并净化 `references/dual-engine-gemini.md` 对齐 `chrome-use` 兼容 `laohanaivideo`，统一抖音/小红书 ≤20 字标题并整合五平台发布规范，移除单装必崩的跨目录脚本与矛盾条款）。
   - **laohan-yinse** v2.0.0 — 补版本号并剥离私服/个人资产硬编码，保留通用录音稿、CosyVoice3 微调、A/B 盲听与长段丢句排坑精华。
-  - 同步刷新 `README.md`、`README.en.md` 与 `docs/PROJECT_RULES.md`。
+- **清理与收口补充**：
+  - **laohan-xiazai** — 移除 `SKILL.md` 中对已退役 `laohan-yunying` 的 1 处残留引用（其余逻辑与脚本不变）。
+  - **installer/** — 移除工作树中 3 个 63 MB 过时预编译二进制（`wx_video_download` / `wx_video_download.exe` / `视频号下载_Setup.exe`），保留全部打包脚本与配置，补充 `installer/README.md` 与 `.gitignore` 规则，成品统一走 GitHub Releases。
+- **同步刷新** `README.md`、`README.en.md` 与 `docs/PROJECT_RULES.md`。
 
 ## [2026-12-29] - 视频号下载全链修复与 TikHub V2 兜底、xiazai 路由对齐
 
