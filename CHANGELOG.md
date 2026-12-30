@@ -2,6 +2,23 @@
 
 所有重要变更都会记录在此文件中。
 
+## [2026-12-30] - 公开仓大瘦身与核心技能全面重构修复（23 → 9）
+
+- **隐私与公私分离止血**：
+  - 彻底移除公开仓中含个人自拍 base64/EXIF 的 `laohan-fengmianqiuzhi`、含飞书 AppId/群 ID 与 OSS bucket 的 `laohan-laowai`（已修复断链/`$19`/浏览器引用并迁入私有 `laohan-laowai` 项目仓 `.claude/skills/`）、含个人追踪博主 ID 的 `laohan-xuanti` 与私人电脑静态清单 `laohan-gengxin`。
+  - 精简清理 15 个过时、坏损、被取代或强耦合旧 `laohanvideo` V5 管线的技能（`bianpai` / `daoyan` / `duopingtai` / `fengmianqiuzhi` / `fengmianzhuzige` / `fenjingtishici` / `gengxin` / `jiaozhun` / `laowai` / `luping` / `motion` / `notebooklm` / `shencha` / `xuanti` / `yunying`）；清理前快照已备份至本地 archive bundle 与本地 tag。
+- **收编入仓**：
+  - **laohan-leader** — 正式收入本仓纳入 Git 管理（一句话想法拆解为 `/goal` 可执行目标任务书）。
+- **核心技能修复与重构**：
+  - **laohan-weigui** v2.0.0 — 重构 `scan.mjs` 支持任意单文件直扫与 `--help`/`--json`/`--out`，修复正则模式表被跳过（含 Markdown 表格内正则 `|` 解析）、补全繁简与 0–3 字符插字拦截（堵住 `加。微。信` 绕过且不跨长距离误拼）、清理 `keywords.md` 占位符死词与 AIGC 归属、续期 `ruleset.json` 至 2027-06-30，新增 5 项离线单测全绿。
+  - **laohan-pingfen** v2.0.0 — 彻底脱敏去除私有账号硬编码，支持 `--rubric <json>` 外置维度权重，修复缺失可选指标（如省略 `bounce_2s`）静默按 0 算导致虚高实际分、`calibrate` 漏时间戳与未复算防篡改总分、`backtest --exploratory` 跳重名检查等问题，吸收发布前独立盲评与「吸引错了谁」受众错位归因法，新增 4 项单测全绿。
+  - **laohan-sucai** v2.0.0 — 升正式版、剥离 V5 私有壳，新增 `--query` 命令行直搜、`--orientation portrait|landscape|all` 竖屏支持、`--per-provider` 参数校验与非 `.mp4` 原后缀保留，回归测试扩至 47/47 全绿。
+  - **laohan-sousuo** v2.0.0 — 去除失效 `anysearch` CLI 抄写与跨仓断链，消除与 `chrome-use` 抢权冲突，吸收原 `laohan-shencha` 技术文档外部声明批量核验与反证搜索 checklist。
+  - **laohan-douyinsousuo** v3.4.0 — 清理退役 `laohan-fabu` 与硬编码路径，对齐 `chrome-use` 降级，`sleep` 改为跨平台 Node `Atomics.wait`（5/5 单测全绿）。
+  - **laohan-chuangzuo** v4.0.0 — 从 56KB/251KB 巨无霸瘦身为干净的口播创作核心（保留并净化 `references/dual-engine-gemini.md` 对齐 `chrome-use` 兼容 `laohanaivideo`，统一抖音/小红书 ≤20 字标题并整合五平台发布规范，移除单装必崩的跨目录脚本与矛盾条款）。
+  - **laohan-yinse** v2.0.0 — 补版本号并剥离私服/个人资产硬编码，保留通用录音稿、CosyVoice3 微调、A/B 盲听与长段丢句排坑精华。
+  - 同步刷新 `README.md`、`README.en.md` 与 `docs/PROJECT_RULES.md`。
+
 ## [2026-12-29] - 视频号下载全链修复与 TikHub V2 兜底、xiazai 路由对齐
 
 - **laohan-xiazai** v1.9.0 —

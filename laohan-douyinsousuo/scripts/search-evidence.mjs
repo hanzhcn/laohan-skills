@@ -28,7 +28,9 @@ const DEFAULT_BACKOFF_MS = ['30000', '60000'];
 const TRANSIENT_ERROR = /did not render result cards within the timeout|Execution context was destroyed|Cannot find context with specified id|Navigation timeout|page\.evaluate.*timeout/i;
 const transientError = (text) => !/\b(AUTH_REQUIRED|BROWSER_CONNECT)\b/.test(text) && TRANSIENT_ERROR.test(text);
 const backoffPlan = () => (process.env.DOUYIN_SEARCH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS.join(',')).split(',').map((item) => Math.max(0, Number(item) || 0));
-const sleep = (ms) => { if (ms > 0) spawnSync('sleep', [String(Math.ceil(ms / 1000))]); };
+const sleep = (ms) => {
+  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.ceil(ms));
+};
 const traceDirOf = (result) => String(result.stderr || '').match(/OpenCLI trace artifact:\s*(\S+)/)?.[1] || null;
 // 失败信封可能在 stdout（JSON）也可能在 stderr（trace 模式下的错误信封），判定时两路合看。
 const failureText = (result) => `${String(result.stderr || '')}\n${String(result.stdout || '')}`;

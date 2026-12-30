@@ -27,6 +27,13 @@ const option = (name, fallback = null) => {
   const index = args.indexOf(name);
   return index === -1 ? fallback : args[index + 1];
 };
+const options = (name) => {
+  const out = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === name && args[i + 1] && !args[i + 1].startsWith('--')) out.push(args[i + 1]);
+  }
+  return out;
+};
 const required = (name) => {
   const value = option(name);
   if (!value || value.startsWith('--')) throw new Error('缺少参数 ' + name);
@@ -49,13 +56,7 @@ const safeName = (value) => String(value).replace(/[^a-zA-Z0-9_-]+/g, '_');
 const mkdir = (path) => mkdirSync(path, {recursive: true});
 const sha256 = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const firstLine = (error) => String(error?.message || error).split('\n')[0].slice(0, 300);
-/* 本地候选的"视频类"媒体类型集合（2026-09-30 修）。
- * 缺口实证：此处原为单值判定 `asset.media_type === 'video'`，而 catalog 的真实词表是 5 类
- * （docs/素材库license形态审计.md:16：stock_photo 36 ／ stock_video 17 ／ ppt_slide 11 ／ image 1 ／ video 1）：
- * `video` 只由 scripts/material-library.mjs:198 在"收录本机视频"时写入，而**下载进来的 Pexels/Pixabay 视频写的是
- * `stock_video`**（scripts/stock-material.mjs:392）⇒ 单值判定把 17 条正牌 BROLL 库存视频**全部静默排除**，
- * 本地池从 18 条塌成 1 条，"本地 Top-K"在物理上不成立（⑩ 素材线的真实断点之一）。
- * 项目侧同族查询早已用集合判定（scripts/material-library.mjs:125 的 `mediaTypes.has(asset.media_type)`）⇒ 此处对齐。 */
+/* 本地 catalog 的视频类媒体类型集合（同时兼容自录 video 与图库导入的 stock_video）。 */
 const VIDEO_MEDIA_TYPES = new Set(['video', 'stock_video']);
 
 const providers = {
@@ -186,18 +187,20 @@ const fetchJson = async (provider, url, headers = {}) => {
   return {data: JSON.parse(Buffer.concat(chunks).toString('utf8')), rate_limit: rateLimitHeaders(response)};
 };
 
-const bestPexelsFile = (files = []) => {
+const bestPexelsFile = (files = [], orientation = 'landscape') => {
   const mp4 = files.filter((file) => file.file_type === 'video/mp4' && file.link);
-  return mp4.sort((a, b) => Math.abs((a.width || 0) - 1920) - Math.abs((b.width || 0) - 1920))[0];
+  const dim = (file) => (orientation === 'portrait' ? (file.height || 0) : (file.width || 0));
+  return mp4.sort((a, b) => Math.abs(dim(a) - 1920) - Math.abs(dim(b) - 1920))[0];
 };
 
-const searchPexels = async (query, perPage) => {
+const searchPexels = async (query, perPage, orientation = 'landscape') => {
   const key = process.env.PEXELS_API_KEY;
   if (!key) throw new Error('缺 PEXELS_API_KEY');
-  const url = 'https://api.pexels.com/v1/videos/search?query=' + encodeURIComponent(query) + '&per_page=' + perPage + '&orientation=landscape';
+  const orientParam = orientation === 'all' ? '' : '&orientation=' + encodeURIComponent(orientation);
+  const url = 'https://api.pexels.com/v1/videos/search?query=' + encodeURIComponent(query) + '&per_page=' + perPage + orientParam;
   const {data, rate_limit} = await fetchJson('pexels', url, {Authorization: key});
   return {rate_limit, candidates: (data.videos || []).map((video) => {
-    const file = bestPexelsFile(video.video_files);
+    const file = bestPexelsFile(video.video_files, orientation);
     if (!file) return null;
     return {
       provider: 'pexels',
@@ -356,14 +359,14 @@ const validateSourceManifest = (manifest) => {
   }
 };
 
-const providerSearch = async (provider, terms, perProvider, localLibrary) => {
+const providerSearch = async (provider, terms, perProvider, localLibrary, orientation = 'landscape') => {
   const started = Date.now();
   try {
     const candidates = [];
     const rate_limits = [];
     for (const term of terms.slice(0, 3)) {
       let result;
-      if (provider === 'pexels') result = await searchPexels(term, perProvider);
+      if (provider === 'pexels') result = await searchPexels(term, perProvider, orientation);
       else if (provider === 'pixabay') result = await searchPixabay(term, perProvider);
       else if (provider === 'coverr') result = await searchCoverr(term, perProvider);
       else if (provider === 'local') result = await searchLocal(term, perProvider, localLibrary);
@@ -487,8 +490,13 @@ const withManifestLock = async (materialFile, critical) => {
 };
 
 const createSearchManifest = async () => {
-  const sourceFile = required('--source');
+  const sourceFile = option('--source');
+  const directQueries = options('--query');
+  if (!sourceFile && !directQueries.length) throw new Error('请提供 --source <manifest.json> 或至少一个 --query <关键词>');
+  if (sourceFile && directQueries.length) throw new Error('--source 与 --query 不能同时使用');
   const out = required('--out');
+  const orientation = option('--orientation', 'landscape');
+  if (!['landscape', 'portrait', 'all'].includes(orientation)) throw new Error('--orientation 只能是 landscape、portrait 或 all');
   const materialFile = join(out, '素材清单.json');
   const previous = existsSync(materialFile) ? readFileSync(materialFile) : null;
   if (previous && loadMaterial(JSON.parse(previous)).items.some((item) =>
@@ -496,11 +504,22 @@ const createSearchManifest = async () => {
     throw new Error('素材清单已有视觉复核结果。继续使用这份清单，或用独立 --out 重新搜索。');
   }
   const perProvider = Number(option('--per-provider', '4'));
+  if (!Number.isInteger(perProvider) || perProvider < 1 || perProvider > 50) throw new Error('--per-provider 必须是 1-50 的整数');
   const projectLibrary = join(process.cwd(), '本地素材库');
   const localLibrary = option('--local-library', process.env.LAOHAN_LOCAL_BROLL_DIR || (existsSync(projectLibrary) ? projectLibrary : null));
   const selectedProviders = option('--providers', 'pexels,pixabay,coverr').split(',').map((name) => name.trim()).filter(Boolean);
   if (localLibrary && !selectedProviders.includes('local')) selectedProviders.unshift('local');
-  const source = readJson(sourceFile);
+  const source = sourceFile
+    ? readJson(sourceFile)
+    : {
+      broll_requests: [{
+        beat_id: option('--beat', 'B01'),
+        source_mode: 'BROLL_STOCK',
+        visual_need: directQueries.join(' / '),
+        must_not_imply: [],
+        query_terms: directQueries,
+      }],
+    };
   validateSourceManifest(source);
   const root = join(out, 'broll-assets');
   mkdir(join(root, 'files'));
@@ -508,8 +527,9 @@ const createSearchManifest = async () => {
   const manifest = {
     version: 2,
     generated_at: now(),
-    source_manifest: sourceFile,
-    source_manifest_sha256: sha256(sourceFile),
+    source_manifest: sourceFile || null,
+    source_manifest_sha256: sourceFile ? sha256(sourceFile) : null,
+    orientation,
     providers_requested: selectedProviders,
     search_policy: 'local_catalog_top_k_plus_network_diversity',
     network_search_weight: 'HIGH',
@@ -521,7 +541,7 @@ const createSearchManifest = async () => {
   for (const request of source.broll_requests) {
     const terms = Array.isArray(request.query_terms) && request.query_terms.length ? request.query_terms : [request.visual_need];
     const candidates = [];
-    const provider_health = await Promise.all(selectedProviders.map((provider) => providerSearch(provider, terms, perProvider, localLibrary)));
+    const provider_health = await Promise.all(selectedProviders.map((provider) => providerSearch(provider, terms, perProvider, localLibrary, orientation)));
     const provider_errors = provider_health.filter((run) => run.error).map(({provider, status, error}) => ({provider, status, error}));
     for (const run of provider_health) {
       for (const result of run.candidates) {
@@ -612,11 +632,19 @@ const download = async () => {
   const filesDir = join(out, 'broll-assets', 'files');
   const thumbsDir = join(out, 'broll-assets', 'thumbs');
   const base = safeName(beat + '_' + initialCandidate.provider + '_' + initialCandidate.asset_id);
-  const target = join(filesDir, base + '.mp4');
+  const detectExt = () => {
+    const hint = manualFile
+      || (initialCandidate.provider === 'local' ? initialCandidate.local_source_path : null)
+      || (initialCandidate.download_url ? (() => { try { return new URL(initialCandidate.download_url).pathname; } catch { return ''; } })() : '');
+    const ext = hint ? extname(hint).toLowerCase() : '';
+    return localVideoExtensions.has(ext) ? ext : '.mp4';
+  };
+  const fileExt = detectExt();
+  const target = join(filesDir, base + fileExt);
   const thumbnail = join(thumbsDir, base + '.jpg');
   /* 同卷 staging：取回、探测、抽帧全部成功后才进入正式路径；失败时正式目录不留文件。 */
   const staging = join(out, 'broll-assets', STAGING_PREFIX + process.pid + '-' + Date.now().toString(36));
-  const stagedFile = join(staging, base + '.mp4');
+  const stagedFile = join(staging, base + fileExt);
   const stagedThumb = join(staging, base + '.jpg');
   let outcome;
   try {

@@ -514,3 +514,39 @@ test('找不到 candidate：rc≠0，不改清单', () => {
   assert.notEqual(result.rc, 0);
   assert.equal(text(t.manifest), before);
 });
+
+test('search 支持 --query 直搜与 --orientation portrait 无需手写 source-manifest', () => {
+  const out = join(mkdtempSync(join(tmpdir(), 'sucai-direct-')), 'broll');
+  const result = sucai(['search', '--query', 'city night', '--beat', 'S01', '--orientation', 'portrait', '--out', out, '--providers', 'local', '--local-library', lib]);
+  assert.equal(result.rc, 0, result.stderr);
+  const manifest = readJson(join(out, '素材清单.json'));
+  assert.equal(manifest.orientation, 'portrait');
+  assert.equal(manifest.source_manifest, null);
+  assert.equal(manifest.items.length, 1);
+  assert.equal(manifest.items[0].beat_id, 'S01');
+  assert.equal(manifest.items[0].status, 'candidate_unverified');
+});
+
+test('--per-provider 非法值与非法 --orientation 明确报错退出', () => {
+  const out = join(mkdtempSync(join(tmpdir(), 'sucai-badopt-')), 'broll');
+  const r1 = sucai(['search', '--query', 'city', '--per-provider', 'abc', '--out', out, '--providers', 'local', '--local-library', lib]);
+  assert.notEqual(r1.rc, 0);
+  assert.match(r1.stderr, /--per-provider/);
+
+  const r2 = sucai(['search', '--query', 'city', '--orientation', 'square', '--out', out, '--providers', 'local', '--local-library', lib]);
+  assert.notEqual(r2.rc, 0);
+  assert.match(r2.stderr, /--orientation/);
+});
+
+test('非 mp4 媒体（如 .mov）下载时保留原始容器扩展名，不伪装成 .mp4', () => {
+  const mov = join(lib, 'clip-sample.mov');
+  build(mov, ['-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=15', '-pix_fmt', 'yuv420p']);
+  const candidate = local('mov1', mov);
+  const t = caseRoot([['B01', [candidate]]]);
+  const result = t.download('B01', candidate);
+  assert.equal(result.rc, 0, result.stderr);
+  const saved = t.pick('B01', candidate);
+  assert.ok(saved.local_path.endsWith('.mov'), '应保留 .mov 后缀，实际: ' + saved.local_path);
+  assert.ok(existsSync(join(t.out, saved.local_path)));
+  assert.equal(t.verify('B01', candidate, 'pass', 'mov 画面匹配').rc, 0);
+});

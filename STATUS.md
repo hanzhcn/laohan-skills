@@ -2,85 +2,11 @@
 
 ## 当前任务
 
-### GENGXIN-PLUGIN-LIST-20261222 — 已完成
-
-owner/writer=claude/glm-5.4 窗口 `eab9c006-…`；main。授权来源 Jeffrey 2026-12-22「能升级的都升级…就都处理了吧」及「不要让我拍板，把所有问题都处理干净了」；低风险定点改动，主会话自审。本批只改 `laohan-gengxin/references/tools.json` 的插件条目：删除已卸载的 ECC、planning-with-files 与 `web-access@web-access` 三条失效项；claude-hud、glm-plan-usage 改为可执行的最新版查询（读市场远端清单）并把 `update_cmd` 收窄到各自市场；新增 claude-mem、codex、rust-analyzer-lsp 三条并补全备注（claude-mem 条目写明本机 schema 闸门与不可逆迁移事实）。不新增文件、不改脚本。验证：`check.sh` 内嵌脚本对插件 5 条实跑，claude-hud/glm-plan-usage/codex/rust-analyzer-lsp 判 latest、claude-mem 判 outdated，另加一条未安装反例判 not-found。
-
-### TBDUB-CACHE-CAPACITY-20261107 — 声音入口说明同步中
-
-owner/writer=当前Codex root；main，起点876ed0c40600d6d4e1fdea9580e19ac48d9cee07。本批仅laohan-yinse第7步及旧CLI例补齐当前kb78769正数容量预算和`--`分隔，不生成/训练/删除资产，不改接受或费用边界。真实launcher/synth的21项CPU正负例与模型/参考完整SHA已核。最终GLM完整材料覆盖本文件，1439.674s有效REVISE唯一HIGH在独立video缓存root；本技能文档无finding，已按不变CLI/声音源码独立裁决DOC_SCOPE_CLOSED，不以产品待修项阻塞Motion技能源集成。文档候选2cb0b1acf049a2573dbb97730886aa05e8fc67be；公共runtime仍PRODUCTION PENDING、由产品同任务继续，未冒声音新WAV/生产已验。视频官方锁检查614项changed0，无本文件锁条目，不抢Motion唯一锁writer。证据统一在laohanagent `docs/handoff/TBDUB_CAPACITY_IMPLEMENTATION_20261107/`及本仓DOC_SCOPE_RECEIPT；本段仅文档source闭环。
-
-### LAOWAI-SEMANTIC-CAPTION-20261105（断句与交付方法修复完成，2026-11-06）
-
-owner/writer=本轮Codex root；main（本仓明确direct）。完整意群/独立语义原调用绑定、字形/缺字与真实三出口、封面原脚本复用、老韩AI通知bot身份、EP05耗时根因及前置复用已固化；weigui补不支持--help的真实用法。实际43cue/媒体/五件飞书回下载、41项主回归+4项锁测试、两角色对抗、官方DS首审修复及GLM满配增量通过，证据与限制见[本轮回执](docs/handoff/LAOWAI_SEMANTIC_CAPTION_20261105.md)。源码本轮精确提交push；不冒平台发布/用户接受或下一集耗时提升已实测。
-
-### LAOWAI-BATCH-DELEGATION-20261030 — 五条连续制作经验小修（已完成，成片继续）
-
-owner/writer=root；main，源实现00de029/a6715a9。持续配音委派、短片原生576、实际墨迹/新glyph目录/短帧差、四处显式25fps CFR/CRF0与实际解码时钟检查已补，未放宽成片/发布接受。EP04真实13准备视频及9core+2whole860帧/全PTS/像素和54帧压缩反例已核。GLM-5.3 max/128000/1800完整静态APPROVE方法/代码/06/07稿（187.396s），首个275.065s只开场白未冒通过；2LOW按外部逐集门/格式范围处置，未重复长审。有效回执/逐项裁决见 docs/handoff/LAOWAI_BATCH_LESSONS_20261030.md；成长仓5片制作、未听/未接受/未发布由其同批STATUS继续记。技能源commit/push在本批完成，未变保护/代码不另返工。 后续新增AAC尾长/编码后峰值及内部PTS缺口判例已同批补入；从原PCM仅重混、实际逐帧音频PTS/有效尾包/新响度、video payload和时钟关联检查通过。GLM满配两次窄增量完整APPROVE，移交探针已补，原失败与误读逐项裁决保留。
-
-### LAOWAI-QUALITY-CENTER-LESSONS-20261030 — 规则与模板修订完成
-
-owner/writer=root；main，基线0c4bb94，实现候选87744c72。已固化最高保真母版/兼容衍生、四轨全画面中轴、提速七项准备；原CRF20/fast与x320样例替换。真实6秒150帧CRF0母版像素/PTS相等、音画0起、兼容音频copy，六字形偏差≤0.5px及七项定点情境通过；FFV1/AAC容器时钟+43ms失败原样留证。GLM-5.3 max/128000/1800实际336.2秒VALIDATED/end_turn，17项逻辑对抗/一致性核验PASS，唯一LOW“116MB固定值”按其原建议补为历史实测；不重审未变编码/模板。agents/claude同源，当前Codex实际发现agents入口；无相关runtime lock，不冒所有宿主自动触发/手机播放或全链无损。EP02视频/ASS/WAV未变，无新GPU/外发。业务13条库存就绪0、蓝衣待筛0–1；回执见docs/handoff/LAOWAI_QUALITY_CENTER_LESSONS_20261030.md，提交/push终态由成长项目同任务closeout实证。
-
-### EP02-FONT-GEMINI-20261030 — 已完成
-
-owner/writer=root；main；字号候选fecb6c9、原生客户端候选deb004d。本轮固定成长系列720画布中文52/标题72（英文29/34）、意群预拆/证据SHA绑定；双引擎Gemini完整新回复判据、本地客户端4 Argon高的实际发送/取回/清暂存流程。54cue实际全字形/18px间距/叠字2382px、4生成拒绝/错SHA及6前置拒绝路径已核；最终ASS/媒体未因guard新增而重烧，声模/口型无重复。GLM-5.3 max/128000/1800完整346.609秒及增量123.219秒VALIDATED/end_turn/APPROVE；首轮错误字体前提已实证裁决，F1–F7修复或留范围，末轮低风险不触Enter/Send澄清按其原意见补入。Gemini4本地完整三平台稿已融合/违规，业务桌面/飞书原件与回下载SHA已核，不代签平台发布/用户听感接受。源码与完整回执见docs/handoff/EP02_FONT_GEMINI_20261030.md；提交push终态在成长项目同名handoff/source-closeout.json。
-
-### C03-COVER-GEOMETRY-RECOVERY-20261029 — 技能定点修复已交付
-
-owner/writer=C03制作窗口Codex/root；main，基线8890cc21c961d19079f4fbafecb6e7706e5abec5，接手工作树干净。fengmianqiuzhi1.21.2补每尺寸最多一次几何恢复/一次本人照片质感恢复（两项总计≤2），原整图重采预算不清零；真实provider/输入输出SHA与UNREPORTED边界。免费DeepSeek三轮独立对抗复核skillAPPROVE，原S5图像仍BLOCKED（照片脸不达标），未以方法通过冒图通过或追加第三恢复分支。C03代理另选实质不同真人摄影×利润账本方向，三图已独立APPROVE_FOR_COVER_USE；边距错坐标经AE0像素尺反证被独立撤回，旧图/原REVISE保留。视频registry1.21.2与三物理尺寸/七用途已同步；未冒所有宿主可编辑、Jeffrey逐图接受或实际已发布。证据=视频C03工程qa/cover-*与publish/05-封面/cover-manifest-photo-ledger.json。本次接续核实：上述技能已由8c3bab3正常提交push；媒体制作/双平台发布由视频C03卡登记，不扩张技能默认发布权限。
-
-### C03-MOTION-EXECUTION-RECOVERY-20261029 — Motion实证方法修复已交付
-
-owner/writer=同一C03 Codex/root，main同基线；只改laohan-motion1.1.4与full-chain。实证修正：长JSON截断需本期真实Node临时PATH包装+preload（helper环境白名单不传NODE_OPTIONS）；发布段回指本期授权/项目发布真源；MK按公开render positional prepared-project，不强加poster-kit两参数，输出遵守instance内限制。视频共同guard仍核当前plan review摘要↔origin与两文件字节，原source/direct/plan/preview/异模型门保持，poster-kit硬门保持。GLM5.3 max/128000/1800两批方法/执行器与一批完整guard对抗审查均真实有效APPROVE（CLI HTTP UNVERIFIED_CLI）；29项回归、原失败/恢复与真实当前原包样段render回执在视频C03 qa/resume-20261029。9样段builder7项原REVISE已修、实测负例/恢复与9份旧r2脚本SHA不变已核；不把静态审批冒成片审美。本次接续核实：上述技能已由8c3bab3正常提交push；两平台/全片QA以视频C03最新记录为准，不创建新episode、不改客户端默认或扩大费用。
-
-### VOICE-REUSE-PROTECTION-20261029 — 已完成规则修正与归档保护
-
-owner/writer=本会话 Codex root；独立 worktree `/Users/hanzhmacbookair/Documents/.worktrees/laohan-skills-voice-reuse-20261029`，任务分支 `task/voice-reuse-protection-20261029`，基线 `9a163aaf8cc01fe6c41eb84c31022121c6255e83`。仅修 laohan-laowai/yinse 的先复用后首建分流、长期资产与临时产物清理边界，并核成长项目当前权重/参考备份；不训练、不删除真实资产、不发布。风险为误删可复用依赖或误触发重训；验证使用临时夹具检验现有 guard 的模型/参考保护及父目录拦截，按真实文件核 SHA，并由 GLM 优先作跨模型对抗复核。审查单次采用通道默认满配/1800秒，不降档、不隐藏回退；失败留回执，继续无依赖工作。完成条件为两技能和项目保留规则一致、当前资产可追溯、针对性检查与独立复核有真实终态；GPU加载/新稿出片不在本轮验收范围。
-
-阶段回执：GLM完整调用失败不代签；跳过同家族Codex后，确认免费Magpie DeepSeek三轮max/1800s/128000有效HTTP200/stop，最终APPROVE_DOC_SCOPE，F1–F8全部闭合。已归档同一ep13推理权重/参考音文（SHA匹配），ep8仅作回滚，原件不删；实际registry已保护原参考，check/plan通过且无删除候选。未训练、未真实清理、未GPU恢复或新听审。远端guard/registry缺失仍NOT_READY，后续真实任务先补前置，不据此重训。P1旧“模型未完成”段落是历史备料快照，不能覆盖本次已核资产登记或触发重复训练。已同步至实际目录：skills main已推送；成长项目保留当前task/kb78769-voice-20261028分支（无remote，不改main）。两处本轮临时worktree和本地任务分支已安全回收；六项生效字节、三份模型及参考SHA已核一致。最终回执见成长项目同名handoff/closeout.json及skills docs/handoff/VOICE_REUSE_PROTECTION_20261029-closeout.json。
-
-### ECC-RULES-GUIDE-FIX-20261028 — 官方用法核验与教程定点修正
-
-root 唯一 writer，main；核验 ECC 最新发布 v2.2.3、main 25278e7d 与 Claude rules 文档。教程源及同步副本修正平铺覆盖、mtime 猜生效缓存、旧/新安装标识与 hooks 字段误述；未移动生效 rules、未更新插件/模型/权限。隔离复制与相对引用、真实缓存定位及四类拒绝反例通过；免费 Magpie DeepSeek 两轮完整 HTTP200/stop，首轮3项建议已修或澄清，最终修订 APPROVE，候选 SHA256 `abf14479b3efe1fb1cd90bc0130a43e15a90fda63d9304d3a1f74dc89d7e9f42`。Codex 通用格式检查器不接受原有 version/argument-hint，已核 SKILL.md 未变，本次不改 Claude 元数据。Git终态以实际回读为准；证据：`/Users/hanzhmacbookair/Documents/临时研究/E/ECC-Rules核验-20261028/`。
-
-
-### OPENCLAW-TO-NPX-20261024 — 已完成
-
-root唯一writer，main；Jeffrey要求npx共享安装并彻底清理OpenClaw全局技能层。4项已由真实npx1.7.4从原版本本地来源安装至agents，锁明确local；整个OpenClaw/skills已备份移出，不影响外部软链目标。laohan-xiazai1.6.1只修三条路径和错误OpenClaw前提，搜索方法不变。
-
-真实试装、全局安装/清单、锁的其他条目保持、5922外部入口、Codex原生四项/其他条目与cheat15本源、API/浏览器OpenClaw0/npx74/总550、红绿路径检查已验；免费DeepSeek超时后免费Step有效APPROVE，未走收费。仅安装与接线验收，业务/发布未运行。来源包/旧目录保留可恢复；不是远端自动更新。详见[回执](docs/handoff/OPENCLAW_TO_NPX_20261024.md)。
-
-### CREATION-VOICE-VALUE-FIX-20261023 — 方法小修已完成，新稿效果待重写验证
-
-root唯一writer，main。Jeffrey认可两题但未接受八稿内容：原作者复述掩盖老韩观点、观众收获不具体，且要求保留品牌开场。chuangzuo3.9.1已同步六步法、入口/creation-contract、Layer A/B、style/教程风格和当前v2 W1指针；去掉80%保留、作者金句优先、强制套句式/旧素材锚点覆盖①、教程优先观点降频等相反指令。观点/教学按可兑现承诺分工，不强迫每篇两种兼做；必要引用/亲历归属、事实及操作证据底线保留。默认“嘿，你有没有这种感觉，”后接本题钩子，模型不能以自认更强删掉；程序兼容分支仍不能证明用户授权，未冒称新增硬门。
-
-免费Magpie DeepSeek实际首审4项必要修改均修，另普查修教程风格同型开场；完整增量复审APPROVE。真实VERSION_DRIFT反例已按来源版本同步registry3.9.1，并用现有工具重算锁；598文件/30执行器、M6与生产依赖检查PASS，两仓diff检查和六项针对性冲突检查PASS。正常提交hook、两仓Git实际终态以视频证据closeout为准。规格=视频docs/handoff/CREATION_VOICE_VALUE_FIX_20261023.md；证据=motion/baselines/references/creation-voice-value-fix-20261023/。
-
-本轮只修方法并留两题方向示例，不把示例登记候选PASS、不改原八稿/decision、不追填新风格SHA或用户接受。旧八稿程序通过只作原版本历史；完整重写须按新版先复核承诺/材料，再实际走同一skill。新稿震撼/共鸣/可操作效果未验，不新研究、不创建episode/声音/口型/视频或发布。未知file和他窗WIP保留。
-
-### TOPIC-RECENCY-FIX-20261023 选题时效小修（工程验收完成）
-
-root唯一writer；main，起点b209a02d58a1efefcd9f9cbe10894d33022b0d0f。xuanti3.7.0同一Episode/workspace门核近7天当前支撑的真实发布时间、观测和审核有效期；优先72小时/7天，旧内容只作参考、形式开放。95项选题与下游、完整84/84全实跑通过且输入稳定；独立GPT发现的自频道误挡已修并复验，确认免费Step完成文本复核。全量首跑的隔离夹具漏复制入口新文档已补原目标，原断言不变；新冻结v3重跑全绿，GPT该夹具增量到期中断后由root精确差异/真实红与恢复探针接管，不冒签正式批准。旧推荐已在视频项目撤回，不新写稿/出片/付费回退。规格=视频docs/handoff/TOPIC_RECENCY_FIX_20261023.md；两仓正常提交/推送与保留WIP终态以视频motion/baselines/references/topic-recency-fix-20261023/verification.json及closeout.json为准。
-
-### TOPIC-SELECTION-OPTIMIZATION-20261023 选题传播论证与内容/画面交接（工程验收完成）
-
-root唯一writer；main，起点80e02858081f204af122e8b146ac28b955bff73e。按Jeffrey要求只优化xuanti3.6.0：同一topic门分开核真实需求/传播取舍、内容参考和补采/模板支撑，开放形式，增加绑定本轮比较的独立selection_review，保留原材料/实跑/否决门。76项选题、schema3/候选35/正式/普通独立、运行锁/文档/生产依赖已验；两位独立GPT复核及原反例复验通过，Magpie免费DS429后免费Step完整文本复核通过（未独立实跑）。完整84/84实跑通过、输入稳定；首次入口指针遗漏和后续提交说明缺Spec行均保留失败记录并按正式门修复，正常提交再跑26项并复用同字节58项通过，视频实现411f8099893195232582bbeba64fb1b47bd5e04a。规格=视频项目docs/handoff/TOPIC_SELECTION_OPTIMIZATION_20261023.md；最终两仓提交/推送事实见视频证据目录closeout.json。旧Claude四稿与评分保留但不直接续制作；本轮方法改造完成，实际新选题效果待下一轮验证，不新写稿/出片/发布，无收费fallback。
-
-### TOPIC-CREATION-CONSENSUS-20261023 四模型研究与创作交接改造（已完成，后续待选稿）
-
-owner/writer：root；main，起点80ba277b2db4ab64347b1b4fc3d9fcfd82f458cf。四方独立联网及三家方案复审、最小完整改造、两位独立GPT和Magpie免费DeepSeek实跑复核均完成。统一xuanti→chuangzuo→Sepia交接源文/主稿论证、真实材料、独立审核与承诺哈希，候选/正式schema4/普通独立/系列草稿共同消费，旧schema3 Episode按原合同保留；xuanti3.5.0/chuangzuo3.9.0与共同ESM依赖同步，无新增数量配额。模块29、选题45、候选35及正式/独立/系列正负恢复通过，旧六步夹具修复后84/84全实跑及正常提交hook再次84/84通过、输入稳定；实施提交6de0a6c已push，视频实施6dae6c0400c4cb7c6d05366aa6a5dd7fda46294e保持PRIVATE。旧两组三稿与7个packet原件保留但不直接续新门。视频项目共同C3研究、四篇同题稿和八份新上下文首轮/逆序评票已完成；同一candidate门通过、主均分GLM领先而有效首选票/Borda是DeepSeek领先，GLM评分后源修订未追填旧分，均待Jeffrey选择。免费DS429保留检查点后用官方免费网页续接，网页后台家族/版本未认证、不改走收费后备；Step超时旧任务取消，新revision从规划重做。稿件/当前阶段事实以视频项目STATUS为准，最终Git/监督/真实失败与交付回执=视频项目motion/baselines/references/topic-creation-consensus-20261023/closeout.json；非人耳/实片/传播验收，不新建episode或启动生产/发布。
-
-
-### TOPIC-SCRIPT-CLOSURE-20261022 统一研究创作与Sepia（历史交付，旧三稿待新交接修订）
-
-owner：Jeffrey / 当前Codex；main，起点93798dc0284b4e27cebd41593414163455f53c38。本轮按Jeffrey要求保持同一xuanti→chuangzuo流程：topic validator核workspace研究，候选绑定当前研究与SHORTLISTED，继续共同content-units-v2六步/Sepia/QA，旧candidate-script-v1拒绝。OpenCLI2封装、真实错误、协议空输出和flag值修复，方法/技能/版本同步。实际选题39例、候选33例、正式/legacy与抖音专项通过，三稿共同门和真实输入9例正负/恢复通过。GPT冻结差异与Magpie明确免费DeepSeek分批有效复核、25项实证裁决有回执；大包length失败和TS中断不冒称通过。视频项目新三稿在script-pool/2026-10-23-统一流程三稿/待Jeffrey选择，旧三稿只留经验初稿。最终普通hook与两仓main实际终态见视频项目同任务unified-rebuild/verification.json和closeout.json。不迁移旧episode、不正式生产声音/口型/视频、不调用GLM/隐藏收费后备；选稿后正式审校再交接。
-
-### SKILL-MAINTENANCE Skill 按需维护
-
-owner：Jeffrey / 当前执行窗口 Codex；目录 `/Users/hanzhmacbookair/Documents/laohan-skills`，分支 main，起始候选 `fc6131be40cc41e5731c46b05a39325bbf40109d`。本批只补接续入口，业务内容保持；已验：reader --check PASS；本批精确提交/push 结果见执行回执；业务执行/安装/发布未验，无阻塞。下一步：收到具名 skill 任务后按 CLAUDE.md 业务合同执行。证据 `/tmp/pwf-devrules-conflict/fix_execution.md`。
+- **当前活跃任务**：无（`SKILLS-V2-CLEANUP-20261230` 已完成，公开仓由 23 个技能收口为 9 个精选技能并完成全量回归测试）。
 
 ## 近期流水
+
+**2026-12-30·SKILLS-V2-CLEANUP-20261230 公开仓大瘦身与 7 个保留技能重构修复（23 → 9）。** 经 Jeffrey 明确授权执行大清理：① 清理前先落盘本地归档包 `_workspace/backups/laohan-skills-pre-v2-cleanup-20261230.bundle`（`git bundle verify` okay）与本地 tag `local-archive/pre-v2-cleanup-20261230`，不向命运待定的 `laohanvideo` 倒灌历史胶水；② 将独立活跃的 `laohan-laowai` 迁入私有 `~/Documents/laohan-laowai/.claude/skills/laohan-laowai`（修 4 处断链/`$19`/`chrome-use`，本地 commit `418c52b`）；③ 从公开仓删除 15 个过时/坏损/私有技能（同步清除 `fengmianqiuzhi` 原始照片 base64+EXIF、`laowai` 飞书 AppId/群 ID 与 OSS bucket 外泄），并清零 `~/.agents/skills` / `~/.claude/skills` / `~/.codex/skills` 全部死软链；④ 正式收编游离的 `laohan-leader` 入仓并改软链；⑤ 重构修复 `laohan-weigui` v2.0.0（修正则表跳过/标点插字绕过/单文件直扫 + 5 单测）、`laohan-pingfen` v2.0.0（去艾米私货/外置 `--rubric`/修省略 `bounce_2s` 填 0 虚高与篡改复算 + 吸收盲评与评论归因 + 4 单测）、`laohan-sucai` v2.0.0（去 V5 壳/加 `--query` 直搜与 `--orientation portrait`/保留非 mp4 后缀 + 47 单测）、`laohan-sousuo` v2.0.0（吸收技术声明核验 + 对齐 `chrome-use`）、`laohan-douyinsousuo` v3.4.0（跨平台 sleep/清 `laohan-fabu` + 5 单测）、`laohan-chuangzuo` v4.0.0（56KB→5KB 大瘦身，保留并净化 `dual-engine-gemini.md` 给 `laohanaivideo`）、`laohan-yinse` v2.0.0（公私脱敏）；⑥ 修复本机断掉的 `~/.local/bin/anysearch` 包装器并同步刷新 `README.md` / `README.en.md` / `docs/PROJECT_RULES.md` / `CHANGELOG.md`。实测：全仓 5 套自动化测试 97/97 全部通过（`weigui` 5/5、`pingfen` 4/4、`douyinsousuo` 5/5、`sucai` 47/47、`xiazai` 36/36），重构的 8 个 skill 静态脱敏与断链扫描 0 命中。
 
 **2026-12-29·laohan-xiazai v1.9.0 视频号全链修复、TikHub V2 兜底与路由对齐。** Jeffrey 授权全量实施三项修复：① `scripts/shipinhao-yuanbao.py` 补齐零登录 `meta`、`browser-js`（`chrome-use` 页内 `$webApi` 桥接免导出 Cookie）、`finder-preview` 规范化、元宝基线头/业务码 20000 过期判别、官方 CDN 默认后缀与 `http→https` 升级；② 新增显式 `tikhub` 付费兜底（TikHub 视频号 V2，0.01 美元/次）及纯 Python ISAAC64 前 128KB 解密（含 `decrypt` 离线命令，5 组密钥与 `ltaoo/wx_channels_download` Go `decrypt.go` 131072 字节 SHA256 一致）；③ TikTok 单条首选由 CF 403 拦截的 `tikwm` 切回 `yt-dlp`，浏览器层补入 `chrome-use`，清理 `laohan-fabu`/`douyin.md`/`browser-fallback.md` 矛盾并更新 `docs/weixin-video-packaging.md` 至 `v261123`；本机 `yt-dlp` 升至 `2026.12.12`。实测：`tests/test_shipinhao_url_guard.py` 36/36 通过；`meta` 公开直调、`chrome-use` `$webApi` 桥接下载、`tikhub` 加密下载+本地解密三条真实端到端均下载完整 7.1 MB MP4 且 `ffmpeg` 全片解码通过。
 
