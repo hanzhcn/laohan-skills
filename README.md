@@ -1,95 +1,134 @@
 <div align="center">
 
-<img src="assets/logo.svg" alt="laohan-skills" width="96" height="96">
+<img src="assets/logo.svg" alt="laohan-skills" width="92" height="92">
 
 # laohan-skills
 
+**老韩自用并开源的 9 个实战 AI Skills** — 从日常干活、联网查证、拆任务到短视频创作，全是真踩坑后提炼留下的顺手工具
+
 [![GitHub stars](https://img.shields.io/github/stars/hanzhcn/laohan-skills?style=social)](https://github.com/hanzhcn/laohan-skills/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![Skills](https://img.shields.io/badge/Skills-9-blue.svg)](https://github.com/hanzhcn/laohan-skills)
-[![Platform](https://img.shields.io/badge/Platform-Claude%20Code%20%7C%20Antigravity%20%7C%20Codex%20%7C%20Paseo-green.svg)](https://agentskills.io/)
+[![Skills](https://img.shields.io/badge/Curated_Skills-9-blue.svg)](#技能全览)
+[![Platform](https://img.shields.io/badge/Works_with-Claude_Code_%7C_Antigravity_%7C_Codex_%7C_Paseo-green.svg)](https://agentskills.io/)
 
-**精选 Agent 实战技能包** — 多平台内容获取 + 开发者技术查证 + 长任务目标拆解 + 短视频创作与工具链
+**[English](./README.en.md)** · **中文** · 抖音搜索「**老韩AI**」看视频演示
 
 </div>
 
-**[English](./README.en.md)** | 中文
+---
 
-由 [老韩AI](https://github.com/hanzhcn) 开源维护 · 抖音搜索「**老韩AI**」看实战教程 · 遵循标准 [Agent Skills](https://agentskills.io/) 规范，开箱支持 **Claude Code**、**Antigravity (Gemini)**、**Codex**、**Paseo** 等主流 AI 编程助手。
+## 为什么做这个仓库？
 
-> **2026-12-30 大瘦身**：本仓从历史 23 个技能精简为 **9 个可独立单装、零私有依赖、经测试验证的核心技能**；旧单项目工作流胶水与私人配置已彻底移出公开仓。
+市面上的 Skills 动辄几十上百个，但真正每天用得上的其实没几个——装一堆用不上的不仅白耗上下文 Token，还会让 AI 选错工具。
+
+这个仓库只留了我自己**长期高频在用、确实能补齐 AI 短板**的 **9 个精选技能**：
+- **不放凑数的纯提示词壳子**：现代强模型自己就能干好的事不额外占槽位；
+- **个个可独立单装、开箱即用**：零私有环境依赖，需要哪个装哪个；
+- **踩过的坑直接写成工具与脚本**：比如抖音违规词正则防绕过、B-roll 安全下载抽帧、视频号解密、OpenCLI 超时退避、防 AI 凭旧记忆瞎编 API。
 
 ---
 
-## 快速开始（强烈建议按需单装）
+## 30 秒上手：按你的需求挑着装
 
-> **不要盲目全装**——过多闲置 Skill 会消耗上下文 Token 并稀释路由准确率。建议先从最常用的 2–3 个开始。
+> 💡 **强烈建议按需单装，不要一股脑全装。** 先挑最常用的 2–3 个，用顺手再补。
+
+### 1. 所有用 AI 干活的人（强烈推荐这套）
 
 ```bash
-# 最推荐入门组合：内容获取 + 技术查证 + 长任务目标拆解
 npx skills add hanzhcn/laohan-skills \
-  --skill laohan-xiazai --skill laohan-sousuo --skill laohan-leader
+  --skill laohan-xiazai \
+  --skill laohan-sousuo \
+  --skill laohan-leader
+```
 
-# 短视频创作者核心组合：口播创作 + 抖音违规检测 + B-roll 素材 + 评分校准
+> 覆盖三大最高频痛点：**扔链接直接下视频/读文章/转文字** + **查技术问题不让 AI 瞎编** + **把一句话想法拆成可执行任务书**。
+
+### 2. 短视频 / 自媒体创作者
+
+```bash
 npx skills add hanzhcn/laohan-skills \
-  --skill laohan-chuangzuo --skill laohan-weigui \
-  --skill laohan-sucai --skill laohan-pingfen
+  --skill laohan-chuangzuo \
+  --skill laohan-weigui \
+  --skill laohan-sucai \
+  --skill laohan-pingfen
+```
 
-# 全量安装（9 个技能，按宿主替换 --agent 参数）
+> 覆盖一条内容的完整闭环：**写口播与多平台文案** → **发抖音前扫违禁词** → **找可商用 B-roll 画面** → **发布前后打分复盘**。
+
+### 3. 全量安装（全部 9 个）
+
+```bash
+# 按你使用的客户端替换 --agent（如 claude-code / codex / antigravity）
 npx skills add hanzhcn/laohan-skills --agent claude-code -g -y
 ```
 
 ---
 
-## 9 个精选技能一览
+## 技能全览
 
-### 1. 内容获取、搜索与效率（4 个 · 通用首选）
+### 一、日常效率 4 件套（所有人适用）
 
-| 技能 | 核心能力 | 怎么触发 |
-|------|----------|----------|
-| 📥 **[laohan-xiazai](./laohan-xiazai/SKILL.md)** | **30+ 平台一站式内容获取**（抖音/视频号/TikTok/YouTube/B站/小红书/知乎/公众号/微博/X/Reddit）：`opencli 2.2+` + `yt-dlp`（2026 EJS/Deno）+ 视频号元宝桥接/TikHub V2 解密 + 离线转写（`whisper-cli` / MLX）+ 四层智能降级链 | `"下载这个视频"` `"抓评论"` `"读一下这个链接"` `"离线转文字"` |
-| 🌐 **[laohan-sousuo](./laohan-sousuo/SKILL.md)** | **开发者三路查证与技术文档外部声明核验**：官方文档 + GitHub Issues（`gh`）+ 社区心得三路检索与对抗反证核验，强制 `(verified: URL)` 溯源与版本日期标注 | `"上网搜"` `"查证一下"` `"先查再说"` `"核验技术文档"` |
-| 🔍 **[laohan-douyinsousuo](./laohan-douyinsousuo/SKILL.md)** | **抖音关键词搜索与结构化取证**：复用已登录 `opencli` 执行预检、瞬时渲染超时自动退避重试（30s/60s）与结构化 JSON/Markdown 输出 | `"抖音搜索 xxx"` `"搜一下抖音关于 xxx"` |
-| 🎯 **[laohan-leader](./laohan-leader/SKILL.md)** | **目标任务书起草器**：把一句话想法拆成 AI Agent 可独立跑完、结果可验收的目标任务书（`/goal` 直接可跑），明晰边界、完成条件与并行分工 | `"写个任务书"` `"拆一下这个目标"` `"写个 goal 提示词"` |
+| 技能 | 解决什么痛点 | 装完直接这样对 AI 说 |
+|------|-------------|---------------------|
+| 📥 **[laohan-xiazai](./laohan-xiazai/SKILL.md)** | **扔链接就能拿内容**：下载 30+ 平台视频/音频/字幕/评论、抓网页正文、本地离线语音转文字（抖音、视频号、TikTok、YouTube、B站、小红书、知乎、公众号、X、Reddit 等），内置四层降级，能轻量直拿绝不乱开浏览器 | `"帮我下载这个视频"`<br>`"把这个公众号/网页正文读出来"`<br>`"把这个本地录屏离线转成文字"` |
+| 🌐 **[laohan-sousuo](./laohan-sousuo/SKILL.md)** | **专治 AI 凭旧记忆瞎编 API**：查框架用法、报错归因或核验教程里的技术声明时，自动走「官方文档 + GitHub Issues（`gh`）+ 社区」三路交叉验证并搜反证，强制附 `(verified: URL)` 和版本日期，查不到直接说不硬编 | `"查证一下 yt-dlp 最新 YouTube 怎么配"`<br>`"别凭记忆，去 GitHub 查这个报错"`<br>`"帮我核验这篇部署文档里的命令对不对"` |
+| 🎯 **[laohan-leader](./laohan-leader/SKILL.md)** | **把一句模糊想法变成 AI 能自己干完的任务书**：帮你在开工前把目标、不可变边界、验收标准、避坑条件和并行分工写清楚，直接丢给 `/goal` 或长任务运行，少走一半返工路 | `"帮我给 agent 写个目标任务书"`<br>`"把这个想法拆成 /goal 提示词"`<br>`"帮我把这活拆给几个 agent 并行"` |
+| 🔍 **[laohan-douyinsousuo](./laohan-douyinsousuo/SKILL.md)** | **结构化搜抖音做调研**：直接复用你本机已登录的 OpenCLI，不折腾爬虫和 Cookie，内置退出码分流与平台瞬时超时自动退避重试（30s/60s），输出可复查的 JSON + Markdown 样本表 | `"抖音搜索 AI 工作流"`<br>`"搜一下抖音上关于 xxx 的视频"` |
 
 <details>
-<summary>查看 laohan-xiazai 四层降级链（能浅不深，按成本递增）</summary>
+<summary>查看 <code>laohan-xiazai</code> 内置四层降级策略（能浅不深，省时省力）</summary>
 
 ```text
 Layer 1 平台直连   → opencli 2.2+（抖音/B站/小红书/知乎/公众号/YouTube） / yt-dlp（+Deno EJS） / 视频号元宝直调 / agent-reach
-Layer 2 网页直读   → AnySearch extract / Jina Reader / 宿主网页直读（免浏览器秒级正文提取）
-Layer 3 真登录态   → chrome-use（复用日常已登录 Chrome）→ web-access（CDP 接管）
-Layer 4 自动化驱动 → Playwright / Crawl4AI / 显式授权付费兜底（如 TikHub V2）
+Layer 2 网页直读   → AnySearch extract / Jina Reader / 宿主网页直读（免浏览器秒级抽正文）
+Layer 3 真登录态   → chrome-use（直接复用日常已登录 Chrome）→ web-access（CDP 接管）
+Layer 4 自动化兜底 → Playwright / Crawl4AI / 显式确认后的付费兜底（如视频号 TikHub V2 + 本地解密）
 ```
 
 </details>
 
 ---
 
-### 2. 短视频创作与数字人工具链（5 个 · 创作者精选）
+### 二、短视频与数字人 5 件套（内容创作者精选）
 
 ```text
-laohan-chuangzuo  →  laohan-weigui  →  laohan-sucai / laohan-yinse  →  laohan-pingfen
-   口播创作/双引擎       违规词+正则扫描         B-roll 素材 / 声音资产          盲评预测与复盘校准
+  laohan-chuangzuo   →   laohan-weigui   →   laohan-sucai / laohan-yinse   →   laohan-pingfen
+ 写自然口播 & 五平台稿      抖音违禁词扫描          找 B-roll / 训练声音            盲评预测与复盘校准
 ```
 
-| 技能 | 核心能力 | 怎么触发 |
-|------|----------|----------|
-| ✍️ **[laohan-chuangzuo](./laohan-chuangzuo/SKILL.md)** | **口播创作引擎**：Layer A/B 事实衍生分离、教程动作主线与观点冲突结构、可选双引擎（本地 + Gemini）防锚定融合及五平台发布文案规范 | `"写口播稿"` `"视频转口播稿"` `"多平台改写"` |
-| 🛡️ **[laohan-weigui](./laohan-weigui/SKILL.md)** | **抖音 9 类违规风险扫描器**：内置 `scan.mjs`（支持任意单文件直扫 + 9 类关键词 + 联系方式/收益/医疗/引战正则模式 + 繁简/插字变形归一化）与语境豁免判例 | `"检测违规"` `"看看有没有违规词"` `"会不会被限流"` |
-| 📦 **[laohan-sucai](./laohan-sucai/SKILL.md)** | **B-roll 现实视频素材供应器**：支持 `--query` 直搜或 manifest 批量检索（本地库 + Pexels / Pixabay / Coverr）、横竖屏筛选、SSRF 安全下载、并发锁、FFmpeg 抽帧与视觉复核闭环 | `"找 B-roll"` `"配素材"` `"审核视频素材"` |
-| 🎙️ **[laohan-yinse](./laohan-yinse/SKILL.md)** | **数字人声音资产工作流**：复用 > 恢复 > 首建分流、主动录音稿设计标准、防泄漏分组切段、CosyVoice3 微调六件套、A/B 盲听验收与长段丢尾句排坑 | `"克隆音色"` `"出录音稿"` `"声音微调"` |
-| 📊 **[laohan-pingfen](./laohan-pingfen/SKILL.md)** | **短视频盲评预测与自校准闭环**：可外置 `--rubric` 的双门 10 维确定性 Python 引擎（`baseline` / `score` / `report` / `actual` / `calibrate` / `backtest`），融合发布前盲评防篡改与「吸引错了谁」受众错位归因 | `"给视频评分"` `"爆款预测"` `"评分校准"` |
+| 技能 | 解决什么痛点 | 装完直接这样对 AI 说 |
+|------|-------------|---------------------|
+| ✍️ **[laohan-chuangzuo](./laohan-chuangzuo/SKILL.md)** | **把素材写成“像真人在说话”的口播稿**：支持录屏、URL、大纲、原始文档和自由主题 5 种输入；严格把「已核事实（Layer A）」与「观点类比（Layer B）」分开绝不瞎编数字；含教程/观点两套骨架、可选本地+Gemini 双模型盲比融合，以及抖音/视频号/小红书/B站/公众号五平台改写规范 | `"根据这几个链接写篇口播稿"`<br>`"把这段录屏转成教程型口播稿"`<br>`"帮我改写成小红书和公众号版本"` |
+| 🛡️ **[laohan-weigui](./laohan-weigui/SKILL.md)** | **发抖音前扫雷，少踩限流坑**：自带零依赖 Node 扫描脚本，覆盖引流、极限词、医疗/金融承诺、标题党、敏感、AIGC 声明、低俗、引战 9 类风险 + 手机号/微信号/收益数字正则 + `加。微。信`/繁体变形拦截；结合语境豁免（引用/否定/专业术语不瞎误报），直接给替换建议 | `"发抖音前帮我检测一下违规词"`<br>`"看看这篇稿子会不会被限流"` |
+| 📦 **[laohan-sucai](./laohan-sucai/SKILL.md)** | **自动找免费可商用 B-roll 现实画面**：支持 `--query` 关键词直搜或批量 manifest，并行检索本地素材库 + Pexels / Pixabay / Coverr，支持横屏/竖屏（9:16）筛选；内置 SSRF 安全流式下载、并发锁和 FFmpeg 自动抽帧，让你亲眼看过缩略图再放进视频 | `"帮我找几段城市夜景的竖屏 B-roll"`<br>`"按清单下载并抽帧审核素材"` |
+| 🎙️ **[laohan-yinse](./laohan-yinse/SKILL.md)** | **CosyVoice3 数字人声音克隆与微调实战手册**：沉淀一整套踩坑经验——复用优先于重训、无现成素材怎么写 20 分钟主动录音稿、防数据泄漏分组切段、训练六件套排坑、A/B 盲听验收，以及长段合成偶发丢尾句的确定性解法 | `"帮我出一份 20 分钟声音克隆录音稿"`<br>`"带我用 CosyVoice3 微调一个专属音色"` |
+| 📊 **[laohan-pingfen](./laohan-pingfen/SKILL.md)** | **给视频建一套可自我进化的打分复盘体系**：发布前盲评打分并锁定（防事后诸葛亮），发布后 48h/7d 按账号历史分位算真实得分与入口/裂变/互动三层诊断，支持 `--rubric` 自定义权重、历史回测与「吸引错了谁」受众错位归因 | `"发布前给这条视频做个爆款盲评"`<br>`"48 小时数据回来了，复盘校准下评分"` |
 
 ---
 
-## 按需单装命令速查
+## 更多实用配置指南 & 独立工具
+
+除了 Skills，仓库里还顺手放了几篇大家常问的实战文档和独立小工具：
+
+- **微信视频号下载工具（Mac + Windows 成品安装包）**：👉 [GitHub Releases](https://github.com/hanzhcn/laohan-skills/releases)（打包脚本见 [installer/](./installer/README.md)）
+- **常青实战文档**：
+  - [CLAUDE.md 怎么写才不废话](./docs/claude-md-guide.md) — 四条核心原则与精简示范
+  - [Claude Code 接入智谱 GLM 指南](./docs/claude-code-glm.md) — 环境变量、thinking、超时与模型切换实测
+  - [Chrome Gemini 侧边栏修复脚本](./docs/gemini-sidebar-fix.md) — Mac + Windows 双平台一键修复
+  - *(历史参考归档：[claude-mem + LiteLLM](./docs/claude-mem-litellm.md) · [ECC 插件配置笔记](./docs/ecc-plugin-guide.md))*
+
+---
+
+<details>
+<summary>按需单装命令速查 & 配套前置工具（零门槛，装了工具会更强）</summary>
+
+### 单个技能安装命令
 
 ```bash
 npx skills add hanzhcn/laohan-skills --skill laohan-xiazai
 npx skills add hanzhcn/laohan-skills --skill laohan-sousuo
-npx skills add hanzhcn/laohan-skills --skill laohan-douyinsousuo
 npx skills add hanzhcn/laohan-skills --skill laohan-leader
+npx skills add hanzhcn/laohan-skills --skill laohan-douyinsousuo
 npx skills add hanzhcn/laohan-skills --skill laohan-chuangzuo
 npx skills add hanzhcn/laohan-skills --skill laohan-weigui
 npx skills add hanzhcn/laohan-skills --skill laohan-sucai
@@ -97,21 +136,17 @@ npx skills add hanzhcn/laohan-skills --skill laohan-yinse
 npx skills add hanzhcn/laohan-skills --skill laohan-pingfen
 ```
 
----
+### 配套前置工具（用到哪个技能再装哪个）
 
-## 配套前置工具（按需安装，无需全装）
-
-| 工具 | 推荐安装命令 | 增强哪些技能 |
-|------|-------------|-------------|
+| 工具 | 安装命令（macOS 示例） | 增强哪些技能 |
+|------|----------------------|-------------|
 | [opencli](https://github.com/jackwener/opencli) (≥ 2.2) | `npm i -g @jackwener/opencli` | `laohan-xiazai`、`laohan-douyinsousuo` |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp) + [Deno](https://deno.com/) | `brew install yt-dlp deno`（或 `pip3 install -U "yt-dlp[default,deno]"`） | `laohan-xiazai`（YouTube 2026 高清流 EJS 解密） |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) + [Deno](https://deno.com/) | `brew install yt-dlp deno` | `laohan-xiazai`（YouTube 高清流解析） |
 | [ffmpeg](https://ffmpeg.org/) | `brew install ffmpeg` | `laohan-xiazai`、`laohan-sucai`、`laohan-yinse` |
-| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) / `mlx-whisper` | `brew install whisper-cpp` | `laohan-xiazai` 本地离线转写 |
-| [GitHub CLI (`gh`)](https://cli.github.com/) | `brew install gh` | `laohan-sousuo`（直接查 GitHub Issues / Releases） |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | `brew install whisper-cpp` | `laohan-xiazai` 本地离线语音转文字 |
+| [GitHub CLI (`gh`)](https://cli.github.com/) | `brew install gh` | `laohan-sousuo`（直查 GitHub Issues / Releases） |
 
----
-
-## 本地一键自验
+### 开发者本地回归测试
 
 ```bash
 node --test laohan-weigui/tests/test-scan.mjs \
@@ -121,30 +156,20 @@ python3 -m unittest discover -s laohan-pingfen/tests -v
 python3 -m unittest discover -s laohan-xiazai/tests -v
 ```
 
----
-
-## 设计理念：为什么只保留 9 个？
-
-遵循 **全局守红线、项目写事实、工具按需用、模型主路径**：
-- 现代强模型已经原生擅长通用改写、简单提示词拼接与流程规划，不再用臃肿的 Prompt 壳子占用上下文；
-- 单一项目的私有业务 SOP、个人账号配置与私服路径应留在各自项目仓内，不混入公开通用技能包；
-- 本仓只保留**真正扩展确定性工具能力或沉淀稀缺实战方法论**的技能，个个零私货、可独立单装、开箱即用。
+</details>
 
 ---
 
-## 独立工具与实用文档
+## 一起交流 & 共建
 
-- **微信视频号下载工具（Mac + Windows 安装包）**：👉 [GitHub Releases](https://github.com/hanzhcn/laohan-skills/releases)
-- **常青配置文档**：
-  - [CLAUDE.md 配置四原则](./docs/claude-md-guide.md) — 想清楚再动手 / 精简优先 / 克制改动 / 目标驱动
-  - [Claude Code + 智谱 GLM 接入指南](./docs/claude-code-glm.md) — 环境变量、thinking、超时与模型切换
-  - [Chrome Gemini 侧边栏修复](./docs/gemini-sidebar-fix.md) — Mac + Windows 双平台脚本
-  - *(历史存档：[claude-mem + LiteLLM](./docs/claude-mem-litellm.md) · [ECC 插件指南](./docs/ecc-plugin-guide.md))*
+我是 **老韩AI**，平时用 AI 工具做内容创作和个人效率开发。这里分享的所有技能都来自我的日常真实工作流——踩过什么坑、哪个参数管用、哪条路已经失效，都直接沉淀在里面，希望能帮你省下试错的时间。
 
----
+- **看实战演示**：抖音搜索「**老韩AI**」
+- **反馈与贡献**：用的时候遇到平台改版、脚本报错或有更好用的改法，欢迎直接提 [Issue](https://github.com/hanzhcn/laohan-skills/issues) 或 PR（见 [CONTRIBUTING.md](./CONTRIBUTING.md)）
+- **觉得顺手**：欢迎右上角点个 ⭐，方便以后回来同步更新
 
 <div align="center">
 
-[MIT License](./LICENSE) · 自由使用 / 修改 / 再分发 · Made by [老韩AI](https://github.com/hanzhcn)
+[MIT License](./LICENSE) · 自由使用、修改与再分发 · Made by [老韩AI](https://github.com/hanzhcn)
 
 </div>
