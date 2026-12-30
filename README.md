@@ -11,7 +11,7 @@
 [![Skills](https://img.shields.io/badge/Curated_Skills-9-blue.svg)](#技能全览)
 [![Platform](https://img.shields.io/badge/Works_with-Claude_Code_%7C_Antigravity_%7C_Codex_%7C_Paseo-green.svg)](https://agentskills.io/)
 
-**[English](./README.en.md)** · **中文** · 抖音搜索「**老韩AI**」看视频演示
+**[English](./README.en.md)** · **中文** · [官网 laohan.ai](https://laohan.ai) · [提示词速查](https://prompt.hanzhenhua.com) · [数字人智能体](https://a.hanzhenhua.com) · 抖音「**老韩AI**」
 
 </div>
 
@@ -103,6 +103,19 @@ Layer 4 自动化兜底 → Playwright / Crawl4AI / 显式确认后的付费兜�
 | 📦 **[laohan-sucai](./laohan-sucai/SKILL.md)** | **自动找免费可商用 B-roll 现实画面**：支持 `--query` 关键词直搜或批量 manifest，并行检索本地素材库 + Pexels / Pixabay / Coverr，支持横屏/竖屏（9:16）筛选；内置 SSRF 安全流式下载、并发锁和 FFmpeg 自动抽帧，让你亲眼看过缩略图再放进视频 | `"帮我找几段城市夜景的竖屏 B-roll"`<br>`"按清单下载并抽帧审核素材"` |
 | 🎙️ **[laohan-yinse](./laohan-yinse/SKILL.md)** | **CosyVoice3 数字人声音克隆与微调实战手册**：沉淀一整套踩坑经验——复用优先于重训、无现成素材怎么写 20 分钟主动录音稿、防数据泄漏分组切段、训练六件套排坑、A/B 盲听验收，以及长段合成偶发丢尾句的确定性解法 | `"帮我出一份 20 分钟声音克隆录音稿"`<br>`"带我用 CosyVoice3 微调一个专属音色"` |
 | 📊 **[laohan-pingfen](./laohan-pingfen/SKILL.md)** | **给视频建一套可自我进化的打分复盘体系**：发布前盲评打分并锁定（防事后诸葛亮），发布后 48h/7d 按账号历史分位算真实得分与入口/裂变/互动三层诊断，支持 `--rubric` 自定义权重、历史回测与「吸引错了谁」受众错位归因 | `"发布前给这条视频做个爆款盲评"`<br>`"48 小时数据回来了，复盘校准下评分"` |
+
+---
+
+## 更多老韩AI 公开项目 & 开源工具
+
+除了本仓的 9 个 Skills，我还做了几个能直接免费用或在线体验的站点和开源配套工具：
+
+| 项目 | 入口 | 一句话介绍 |
+|------|------|-----------|
+| 🌐 **老韩AI 官网** | [laohan.ai](https://laohan.ai) | **「一个 BOT 获客，一个 BOT 成交」**——了解数字人公域获客 + 微信私域 7×24 接待跟单的完整落地闭环、真实行业案例与合作联系方式 |
+| 🤖 **数字人口播智能体** | [a.hanzhenhua.com](https://a.hanzhenhua.com) | **「少一点重复拍摄，多一点爆款复刻」**（中科数驱 × 老韩AI）——在线数字人口播制作平台，录一次形象和声音即可持续产出配音、口型、字幕成片，告别天天架相机重拍 |
+| ⌘ **老韩 AI 提示词速查站** | [prompt.hanzhenhua.com](https://prompt.hanzhenhua.com) · [GitHub](https://github.com/hanzhcn/laohan-prompts) | **38 条高密度工程与深度思考 Prompt 速查站**——覆盖高频开发、前端体验、深度重构、调研学习与思辨决策，零依赖纯静态、一键填空复制，与本仓 `laohan-leader`/`laohan-sousuo` 等 Skills 搭配极佳 |
+| 🩺 **Skills 体检仪表盘** | [hanzhcn/laohan-skillsdoctor](https://github.com/hanzhcn/laohan-skillsdoctor) | **本仓最佳开源拍档**——Skills 装多了容易乱？本地只读扫描 `~/.agents/skills` / `~/.claude/skills` / `~/.codex/skills`，自动按来源分类，一键揪出失效软链、插件重复副本、本地与 Git 漂移与孤儿文件 |
 
 ---
 

@@ -11,7 +11,7 @@
 [![Skills](https://img.shields.io/badge/Curated_Skills-9-blue.svg)](#all-9-skills)
 [![Platform](https://img.shields.io/badge/Works_with-Claude_Code_%7C_Antigravity_%7C_Codex_%7C_Paseo-green.svg)](https://agentskills.io/)
 
-**English** · **[中文](./README.md)** · Search **老韩AI** on Douyin for walkthroughs
+**English** · **[中文](./README.md)** · [Website (laohan.ai)](https://laohan.ai) · [Prompt Cheat Sheet](https://prompt.hanzhenhua.com) · [Digital Human Studio](https://a.hanzhenhua.com)
 
 </div>
 
@@ -102,6 +102,19 @@ Tier 4 Automation/API → Playwright / Crawl4AI / explicit paid fallback (e.g. T
 | 📦 **[laohan-sucai](./laohan-sucai/SKILL.md)** | **Find & review licensed B-roll clips**: direct `--query` search or batch manifests across local libraries + Pexels / Pixabay / Coverr, portrait/landscape filtering, SSRF-safe downloads, manifest locking, and FFmpeg frame previews | `"find portrait city-night B-roll clips"`<br>`"download and generate review frames"` |
 | 🎙️ **[laohan-yinse](./laohan-yinse/SKILL.md)** | **CosyVoice3 voice cloning & fine-tuning playbook**: reuse-first asset hygiene, 20-min recording script design, leak-free train/dev splitting, training setup pitfalls, A/B blind listening, and fixing long-segment tail truncation | `"design a 20-min voice recording script"`<br>`"walk me through CosyVoice3 fine-tuning"` |
 | 📊 **[laohan-pingfen](./laohan-pingfen/SKILL.md)** | **Self-calibrating video scoring & retro loop**: configurable (`--rubric`) pre-publish blind scoring locked against hindsight edits, post-publish percentile actuals, backtesting, and audience-mismatch root-cause analysis | `"score this video before publishing"`<br>`"calibrate predictions with 48h metrics"` |
+
+---
+
+## More Public Projects & Open-Source Tools
+
+Beyond these 9 skills, here are a few live sites and companion open-source projects I built:
+
+| Project | Link | What It Does |
+|---------|------|-------------|
+| 🌐 **老韩AI Official Site** | [laohan.ai](https://laohan.ai) | **"One BOT for Acquisition, One BOT for Conversion"** — showcases the end-to-end digital-human video acquisition + 24/7 private-domain customer conversion workflow, real cases, and contact info |
+| 🤖 **Digital Human Video Agent** | [a.hanzhenhua.com](https://a.hanzhenhua.com) | **"Less re-shooting, more hit replication"** — web platform for creating talking-head digital human videos from a one-time look & voice recording |
+| ⌘ **AI Prompt Cheat Sheet** | [prompt.hanzhenhua.com](https://prompt.hanzhenhua.com) · [GitHub](https://github.com/hanzhcn/laohan-prompts) | **38 battle-tested engineering, UX, refactoring & critical-thinking prompts** — zero-dependency static site with one-click fill-in copy, search, bookmarks, and natural pairing with skills in this repo |
+| 🩺 **Skills Health Dashboard** | [hanzhcn/laohan-skillsdoctor](https://github.com/hanzhcn/laohan-skillsdoctor) | **Companion open-source tool** — read-only local scanner for `~/.agents/skills`, `~/.claude/skills`, and `~/.codex/skills` that classifies origins and catches dangling symlinks, duplicate plugin copies, repo drift, and orphans |
 
 ---
 
