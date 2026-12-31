@@ -11,14 +11,14 @@
 |----|------|------|------|
 | **必装**（通用下载/转码） | yt-dlp + Deno + ffmpeg | `pip3 install -U "yt-dlp[default,deno]"`（macOS 可 `brew install yt-dlp deno ffmpeg`；无 Deno 时传 `--js-runtimes node` 解 YouTube EJS） | `yt-dlp --version && deno --version && ffmpeg -version` |
 | **平台封装**（30+ 平台主力） | opencli | `npm install -g @jackwener/opencli`（需 **Node ≥20.18.1**；Cookie 命令另需 Chrome 装扩展，见 `opencli doctor` 引导） | `opencli list` |
-| **搜索/阅读**（13 平台统一入口） | agent-reach | `pipx install git+https://github.com/Panniantong/agent-reach.git`（⚠️ PyPI 同名包是别人的项目，必须从官方仓装） | `agent-reach doctor` |
+| **反爬公开页提取 CLI**（按需，免常驻 MCP） | Scrapling | `pipx install "scrapling[all]" && scrapling install`（macOS 亦可用 brew/独立 venv） | `scrapling extract --help` |
 | **AI 增强爬取**（免费开源，批量页面→结构化） | Crawl4AI | `pip3 install crawl4ai && crawl4ai-setup`（LLM 结构化提取需另配模型——本地 Ollama 免费或云端 API 计费；纯 Markdown 提取不需模型） | `python3 -c "import crawl4ai"` |
 | **图集下载**（Instagram/Twitter/Pixiv 等 100+ 站） | gallery-dl | `pip3 install gallery-dl` | `gallery-dl --version` |
 | **AI 自主浏览器**（未知页面探索） | browser-use | `pip3 install browser-use`，浏览器与模型配置按[官方 quickstart](https://docs.browser-use.com/open-source/quickstart) | `python3 -c "import browser_use"` |
 | **反指纹浏览器**（可选，硬反爬站） | Camoufox | `pip3 install -U 'camoufox[geoip]' && python3 -m camoufox fetch`（注意 shell 引号；代理场景配 `geoip=True` 才自动匹配地理位置指纹） | `python3 -c "import camoufox"` |
 | **精确控制**（确定性脚本） | Playwright | `pip3 install playwright && playwright install chromium` | `playwright --version` |
 
-**本机专属工具说明**：huashu-chrome MCP、Scrapling MCP、anysearch、web-access、douyin-session、dy-cli 是老韩本机配置，外部机器没有——降级链中遇到这些层时直接跳到下一层（外部等效：Scrapling→Crawl4AI/Camoufox，huashu-chrome→browser-use/Playwright，anysearch→DuckDuckGo/SearXNG）。
+**本机专属工具说明**：huashu-chrome MCP、anysearch、web-access、douyin-session、dy-cli 是老韩本机配置，外部机器没有——降级链中遇到这些层时直接跳到下一层（外部等效：`scrapling extract` CLI / Crawl4AI / Camoufox，huashu-chrome→browser-use/Playwright，anysearch→DuckDuckGo/SearXNG）。
 
 **零依赖兜底（什么都没装也能用）**：
 - 网页正文：`curl -sL "https://r.jina.ai/<url>"`（Jina Reader，免 key 限速可用）

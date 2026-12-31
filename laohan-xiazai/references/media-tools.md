@@ -1,6 +1,6 @@
 # 工具速查：转文字、音视频处理与 Scrapling 调用路径
 
-> 自 `SKILL.md` 移入（laohan-xiazai 1.7.0，2026-11-29）；2026-12-08 增补「本机离线转写」一节并修正转文字表，其余为原文。Scrapling 调用路径只适用于未停用它的机器，维护者本机已停用。
+> 自 `SKILL.md` 移入（laohan-xiazai 1.7.0，2026-11-29）；2026-12-08 增补「本机离线转写」一节，2026-12-31 将 Scrapling 更新为按需 CLI 路线（停用常驻 MCP 以省 ~15k 开机 token，保留 `scrapling extract` CLI）。
 
 ## 工具速查
 
@@ -87,9 +87,13 @@ ffmpeg -hide_banner -nostdin -i "<产物前缀>.wav" -af volumedetect -f null - 
 | PDF 提取文本 | `python3 -c "import fitz; doc=fitz.open('file.pdf'); print('\n'.join(p.get_text() for p in doc))"`（必须 print 输出，只构造列表 stdout 为空） |
 | 图片处理 | `magick input.png -resize 800x600 output.png` |
 
-### Scrapling 调用路径
+### Scrapling 调用路径（优先 CLI，免常驻 MCP 开机税）
 
-| 环境 | 方式 | 说明 |
+默认不常驻 `ScraplingServer` MCP（可省 ~15k 首屏 token），需要高指纹伪装或免登录 JS 渲染提取公开网页时，直接按需调用 `scrapling extract` CLI（输出文件扩展名 `.md`/`.txt`/`.html` 自动决定格式；临时文件放 `/tmp` 用完即清；遇人机验证仍交还本人，不绕过）：
+
+| 场景 | 命令（按轻到重递进） | 说明 |
 |------|------|------|
-| Claude Code 主会话 | MCP 直调 `mcp__ScraplingServer__stealthy_fetch` | 直接可用 |
-| OpenClaw 子 agent | mcporter 桥接 `mcporter call ScraplingServer.stealthy_fetch url=<url>` | 子 agent 无 MCP 权限，需桥接 |
+| **1. 轻量反指纹 GET**（普通 `curl` 403 / UA 拦截） | `scrapling extract get "<url>" /tmp/out.md --impersonate chrome --ai-targeted` | 免启动浏览器、秒级响应；可加 `-s "<CSS选择器>"` 精确提取 |
+| **2. 动态 JS 渲染公开页**（SPA / 状态 200 正文为空） | `scrapling extract fetch "<url>" /tmp/out.md --network-idle --ai-targeted` | 无头 DynamicFetcher 渲染并清洗为 AI 友好 Markdown |
+| **3. 硬反爬公开页**（高指纹对抗，不含人机验证绕过） | `scrapling extract stealthy-fetch "<url>" /tmp/out.md --network-idle --ai-targeted` | StealthyFetcher 高仿真提取；遇 CAPTCHA/人机验证停止并交还本人 |
+| 外部机器（若主动启用 MCP） | `mcp__ScraplingServer__stealthy_fetch` / `mcporter` | 仅适用于主动开启 Scrapling MCP 的环境 |

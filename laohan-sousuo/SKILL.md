@@ -9,14 +9,14 @@ argument-hint: [技术问题或待核验文档路径，如 "yt-dlp YouTube EJS d
 
 联网查证与外部声明核验策略层：不凭旧记忆硬猜 API、配置或版本行为，所有技术结论必须带可点击来源与版本日期。
 
-本 skill 负责**查证策略与输出纪律**，不替代底层联网工具——底层按当前宿主能力择优调用原生搜索（`search_web` / `WebSearch`）、`chrome-use`、`anysearch` 或 `gh` CLI。
+本 skill 负责**查证策略与输出纪律**，不替代底层联网工具——底层按当前宿主能力择优调用原生搜索（`search_web` / `WebSearch`）、`anysearch`、`gh` CLI、网页读取工具（`zread` / `scrapling extract`）或已授权浏览器工具（`huashu-chrome` / `web-access` / `opencli-browser`）。
 
 ## 分工与让位
 
 | 需求类型 | 归属 |
 |---------|------|
-| 技术查证 / API 与配置核验 / 报错归因 / 技术文档外部声明审查 | **本 skill**（底层按需调用 `gh` / `chrome-use` / `anysearch` / 原生检索） |
-| 通用网页浏览、需要真登录态或交互操作的页面 | `chrome-use` |
+| 技术查证 / API 与配置核验 / 报错归因 / 技术文档外部声明审查 | **本 skill**（底层按需调用 `gh` / `anysearch` / 原生检索 / 网页读取） |
+| 通用网页浏览、需要真登录态或交互操作的页面 | `laohan-xiazai`（按降级链调 `huashu-chrome` / `web-access` / `opencli-browser`） |
 | AI 行业资讯 / 日报 / 热点事件 | `aihot` |
 | 视频/音频/字幕/评论下载与本地离线转写 | `laohan-xiazai` |
 
@@ -26,9 +26,9 @@ argument-hint: [技术问题或待核验文档路径，如 "yt-dlp YouTube EJS d
 
 | 问题类型 | 优先路线 | 推荐动作 |
 |---------|---------|---------|
-| API 用法 / 配置项 / 参数语义 | **官方文档** | 搜索命中官方 URL → 用宿主网页读取 / `chrome-use` / `anysearch extract` 读原文 |
+| API 用法 / 配置项 / 参数语义 | **官方文档** | 搜索命中官方 URL → 用宿主网页读取 / `anysearch extract` / `scrapling extract get` 读原文 |
 | 报错归因 / 兼容性 / 回归缺陷 | **GitHub Issues & Releases** | 优先 `gh search issues "<报错关键词>" --repo <owner/repo>`、`gh release list -R <owner/repo>`（比通用搜索引擎更精准） |
-| 踩坑经验 / 选型对比 / 最佳实践 | **社区心得** | 原生检索 / `anysearch` / `chrome-use` → 社区贴仅作线索，最终回到官方文档或源码实证 |
+| 踩坑经验 / 选型对比 / 最佳实践 | **社区心得** | 原生检索 / `anysearch` / `opencli` → 社区贴仅作线索，最终回到官方文档或源码实证 |
 
 跨类问题（例如“这个配置项为什么报错”）并行查官方文档 + GitHub Issues 交叉印证。无外部搜索插件时，可用 `curl -sL "https://r.jina.ai/<官方URL>"` 兜底读取公开文档正文。
 
@@ -44,7 +44,7 @@ argument-hint: [技术问题或待核验文档路径，如 "yt-dlp YouTube EJS d
 
 **核验避坑清单**：
 - 不要混淆跨包管理器命名空间（如 `brew` formula 名 vs `pip` 包名 vs `npm` 包名）；
-- 不要因站点防爬 `curl -I` 返回 403/405 就误判死链（改用浏览器/`chrome-use` 核实）；
+- 不要因站点防爬 `curl -I` 返回 403/405 就误判死链（改用 `scrapling extract get` 或浏览器工具核实）；
 - 私有包或内网地址无法公网验证时如实标 `UNVERIFIABLE`，绝不猜对错。
 
 ## 输出合同（强制）
